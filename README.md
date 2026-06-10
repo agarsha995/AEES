@@ -45,10 +45,7 @@ Future Features:
 
 ## Environment
 
-Python Version:
-
-
-Python 3.12
+Python Version:Python 3.12
 
 Packages:
 
@@ -58,15 +55,8 @@ pip install numpy pandas matplotlib simpy
 
 ## Project Structure
 
-text
-AEES/
-│
-├── README.md
-├── scheduler.py
-├── jobs/
-├── results/
-├── plots/
-└── venv/
+
+AEES/README.md/scheduler.py/jobs/results/plots/venv/
 
 
 ## First Test
@@ -78,7 +68,6 @@ python scheduler.py
 
 Expected Output:
 
-text
 J1 -> CPU1
 J2 -> GPU1
 J3 -> HYB1

@@ -45,7 +45,7 @@ for job in jobs:
     else:
         node = "HYB1"
 
-    print("\nJob Information")
+    """print("\nJob Information")
     print("----------------")
     print(f"Job ID       : {job['id']}")
     print(f"Job Type     : {job['type']}")
@@ -54,4 +54,26 @@ for job in jobs:
     print(f"GPU Required : {job['gpu']}")
     print(f"Memory Req   : {job['memory']} GB")
     print(f"\nAssigned Node: {node}")
-    print(f"Node Specs   : {nodes[node]}")
+    print(f"Node Specs   : {nodes[node]}")"""
+
+    print("\n====================")
+    print(f"Checking Job {job['id']}")
+
+    # Resource Check
+    #Goal is to check whether the node has enough CPU,GPU, and memory resources
+    if (
+        job["cpu"] <= nodes[node]["cpu"] and
+        job["gpu"] <= nodes[node]["gpu"] and
+        job["memory"] <= nodes[node]["memory"]
+    ):
+
+        print("Status      : ACCEPTED")
+        print(f"Assigned To : {node}")
+        print(f"Runtime     : {job['runtime']} min")
+
+    else:
+
+        print("Status      : REJECTED")
+        print("Reason      : Insufficient Resources")
+
+print("\nScheduling Complete")

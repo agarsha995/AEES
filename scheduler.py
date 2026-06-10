@@ -28,7 +28,7 @@ jobs = [
         "type": "HYB",
         "runtime": 30,
         "cpu": 8,
-        "gpu": 1,
+        "gpu": 5,#testing the scheduler
         "memory": 32
     }
 ]

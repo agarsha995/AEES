@@ -10,7 +10,7 @@ AEES is a proposed HPC scheduling framework that integrates:
 
 The scheduler aims to optimize resource utilization in heterogeneous CPU-GPU environments while improving reliability through error-aware monitoring and adaptive re-scheduling.
 
----
+
 
 ## Project Goals
 
@@ -21,7 +21,6 @@ The scheduler aims to optimize resource utilization in heterogeneous CPU-GPU env
 - Detect scheduling errors
 - Support adaptive re-scheduling
 
----
 
 ## Current Development Stage
 
@@ -42,27 +41,24 @@ Future Features:
 - Error-aware monitoring
 - Adaptive re-scheduling
 
----
+
 
 ## Environment
 
 Python Version:
 
-```
+
 Python 3.12
-```
 
 Packages:
 
-```bash
+bash
 pip install numpy pandas matplotlib simpy
-```
 
----
 
 ## Project Structure
 
-```text
+text
 AEES/
 │
 ├── README.md
@@ -71,27 +67,22 @@ AEES/
 ├── results/
 ├── plots/
 └── venv/
-```
 
----
 
 ## First Test
 
 Run:
 
-```bash
+bash
 python scheduler.py
-```
 
 Expected Output:
 
-```text
+text
 J1 -> CPU1
 J2 -> GPU1
 J3 -> HYB1
-```
 
----
 
 ## Thesis Topic
 

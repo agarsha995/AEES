@@ -1,15 +1,36 @@
 # Nodes in the cluster
 nodes = {
-    "CPU1": {"cpu": 32, "gpu": 0},
-    "GPU1": {"cpu": 16, "gpu": 1},
-    "HYB1": {"cpu": 32, "gpu": 2}
+    "CPU1": {"cpu": 32, "gpu": 0, "memory": 128},
+    "GPU1": {"cpu": 16, "gpu": 1, "memory": 128},
+    "HYB1": {"cpu": 32, "gpu": 2, "memory": 256}
 }
 
 # Jobs
 jobs = [
-    {"id": "J1", "type": "CPU", "runtime": 20},
-    {"id": "J2", "type": "GPU", "runtime": 15},
-    {"id": "J3", "type": "HYB", "runtime": 30}
+    {
+        "id": "J1",
+        "type": "CPU",
+        "runtime": 20,
+        "cpu": 4,
+        "gpu": 0,
+        "memory": 8
+    },
+    {
+        "id": "J2",
+        "type": "GPU",
+        "runtime": 15,
+        "cpu": 2,
+        "gpu": 1,
+        "memory": 16
+    },
+    {
+        "id": "J3",
+        "type": "HYB",
+        "runtime": 30,
+        "cpu": 8,
+        "gpu": 1,
+        "memory": 32
+    }
 ]
 
 # Scheduler
@@ -24,8 +45,13 @@ for job in jobs:
     else:
         node = "HYB1"
 
-    print(
-        f"{job['id']} "
-        f"(Runtime={job['runtime']} min) "
-        f"-> {node}"
-    )
+    print("\nJob Information")
+    print("----------------")
+    print(f"Job ID       : {job['id']}")
+    print(f"Job Type     : {job['type']}")
+    print(f"Runtime      : {job['runtime']} min")
+    print(f"CPU Required : {job['cpu']}")
+    print(f"GPU Required : {job['gpu']}")
+    print(f"Memory Req   : {job['memory']} GB")
+    print(f"\nAssigned Node: {node}")
+    print(f"Node Specs   : {nodes[node]}")

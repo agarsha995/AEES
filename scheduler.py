@@ -5,7 +5,7 @@ nodes = {
     "HYB1": {"cpu": 32, "gpu": 2, "memory": 256}
 }
 
-# Jobs
+# Jobs to be scheduled
 jobs = [
     {
         "id": "J1",
@@ -33,7 +33,7 @@ jobs = [
     }
 ]
 
-# Scheduler
+# Scheduler - process each job aand assign to appropriate node based on job type and resource requirements
 for job in jobs:
 
     if job["type"] == "CPU":
@@ -59,7 +59,7 @@ for job in jobs:
     print("\n====================")
     print(f"Checking Job {job['id']}")
 
-    # Resource Check
+    # Resource Check 
     #Goal is to check whether the node has enough CPU,GPU, and memory resources
     if (
         job["cpu"] <= nodes[node]["cpu"] and

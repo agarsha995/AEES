@@ -25,21 +25,38 @@ with open("HPC2N-2002-2.2-cln.swf", "r") as file:
         data = line.split()
 
         # Create a job dictionary using selected columns
-        job = {
+        
 
-            # Column 1 = Job ID
-            "jobid": int(data[0]),
+    job = {
 
-            # Column 4 = Runtime (seconds)
-            "runtime": int(float(data[3])),
+    # Job ID
+    "id": int(data[0]),
 
-            # Column 8 = Requested CPUs
-            "cpu": int(data[7])
-        }
+    # Submit Time
+    "submit_time": int(data[1]),
+
+    # Waiting Time
+    "wait_time": int(data[2]),
+
+    # Actual Runtime
+    "runtime": int(float(data[3])),
+
+    # Allocated CPUs
+    "allocated_cpu": int(data[4]),
+
+    # Requested CPUs
+    "cpu": int(data[7]),
+
+    # Requested Runtime
+    "requested_time": int(data[8]),
+
+    # Queue ID
+    "queue": int(data[14])
+
+}
 
         # Add the job to the jobs list
-        jobs.append(job)
-
+jobs.append(job)
 # Display the total number of jobs loaded
 print("Total jobs loaded =", len(jobs))
 

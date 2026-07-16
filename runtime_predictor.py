@@ -982,6 +982,10 @@ class EnhancedSimilarJobMedianPredictor:
 
     def predict(self, new_job, history):
 
+        # First scheduled job has no history
+        if len(history) == 0:
+            return new_job["requested_time"]
+
         similar = []
 
         requested = new_job["requested_time"]

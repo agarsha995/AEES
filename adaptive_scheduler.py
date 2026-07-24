@@ -1,619 +1,3 @@
-# # """
-# # ============================================================
-# # AEES Version 0.6
-# # Adaptive Scheduling Module
-
-# # File:
-# # adaptive_scheduler.py
-
-# # Purpose:
-# # Implements the Adaptive Scheduler of AEES.
-
-# # This version performs:
-
-# # 1. Resource feasibility checking
-# # 2. Candidate node identification
-
-# # Node evaluation will be implemented in Part 3.2.
-
-# # ============================================================
-# # """
-
-# # # Import the heterogeneous cluster
-# # from cluster_config import cluster
-
-
-# # class AdaptiveScheduler:
-
-# #     """
-# #     Adaptive Scheduler
-
-# #     Responsible for finding nodes that are capable
-# #     of executing an incoming job.
-# #     """
-
-# #     def __init__(self):
-
-# #         # Reference to the cluster
-# #         self.cluster = cluster
-
-# #     # ========================================================
-# #     # Find Feasible Nodes
-# #     # ========================================================
-
-# #     def find_feasible_nodes(self, job):
-
-# #         """
-# #         Find all nodes capable of executing the job.
-
-# #         Input:
-# #             job
-
-# #         Output:
-# #             list of feasible nodes
-# #         """
-
-# #         feasible_nodes = []
-
-# #         for node in self.cluster.nodes:
-
-# #             # Check CPU requirement
-# #             if node.available_cpu >= job["cpu"]:
-
-# #                 feasible_nodes.append(node)
-
-# #         return feasible_nodes
-
-# # # ============================================================
-# # # Calculate Adaptive Score
-# # # ============================================================
-
-# # def calculate_adaptive_score(self, job, node):
-
-# #     """
-# #     Calculate the Adaptive Score for a feasible node.
-
-# #     The score combines:
-
-# #     1. Resource Availability
-# #     2. CPU Utilization
-# #     3. Runtime Suitability
-
-# #     Returns
-# #     -------
-# #     Dictionary containing every score component.
-# #     """
-
-# #     # --------------------------------------------------------
-# #     # Resource Availability
-# #     # --------------------------------------------------------
-
-# #     cpu_score = node.available_cpu / node.total_cpu
-
-# #     # --------------------------------------------------------
-# #     # CPU Utilization
-# #     # --------------------------------------------------------
-
-# #     utilization_score = 1.0 - node.cpu_utilization()
-
-# #     # --------------------------------------------------------
-# #     # Runtime Suitability
-# #     # --------------------------------------------------------
-
-# #     predicted_runtime = job["predicted_runtime"]
-
-# #     runtime_score = 1 / (1 + (predicted_runtime / 100000))
-
-# #     # --------------------------------------------------------
-# #     # Adaptive Score
-# #     # --------------------------------------------------------
-
-# #     adaptive_score = (
-
-# #         0.40 * cpu_score +
-
-# #         0.30 * utilization_score +
-
-# #         0.30 * runtime_score
-
-# #     )
-
-# #     return {
-
-# #         "cpu_score": cpu_score,
-
-# #         "utilization_score": utilization_score,
-
-# #         "runtime_score": runtime_score,
-
-# #         "adaptive_score": adaptive_score
-
-# #     }
-
-# # # ============================================================
-# # # Evaluate Feasible Nodes
-# # # ============================================================
-
-# # def evaluate_nodes(self, job, feasible_nodes):
-
-# #     """
-# #     Evaluate every feasible node using the
-# #     Adaptive Score.
-
-# #     Parameters
-# #     ----------
-# #     job : dict
-# #         Incoming HPC job.
-
-# #     feasible_nodes : list
-# #         Nodes that satisfy the job requirements.
-
-# #     Returns
-# #     -------
-# #     list
-
-# #         List of evaluated nodes sorted by
-# #         Adaptive Score.
-# #     """
-
-# #     evaluated_nodes = []
-
-# #     for node in feasible_nodes:
-
-# #         # Calculate adaptive score
-# #         scores = self.calculate_adaptive_score(job, node)
-
-# #         evaluated_nodes.append({
-
-# #             "node": node,
-
-# #             "cpu_score": scores["cpu_score"],
-
-# #             "utilization_score": scores["utilization_score"],
-
-# #             "runtime_score": scores["runtime_score"],
-
-# #             "adaptive_score": scores["adaptive_score"]
-
-# #         })
-
-# #     # --------------------------------------------------------
-# #     # Sort from highest score to lowest
-# #     # --------------------------------------------------------
-
-# #     evaluated_nodes.sort(
-
-# #         key=lambda x: x["adaptive_score"],
-
-# #         reverse=True
-
-# #     )
-
-# #     return evaluated_nodes
-
-# # # ============================================================
-# # # Testing
-# # # ============================================================
-
-# # if __name__ == "__main__":
-
-# #     scheduler = AdaptiveScheduler()
-
-# #     # Example job
-# #     job = {
-
-# #         "id": 1,
-
-# #         "cpu": 32,
-
-# #         "predicted_runtime": 5000
-
-# #     }
-
-# #     nodes = scheduler.find_feasible_nodes(job)
-
-# #     print()
-
-# #     # print("=" * 60)
-# #     print("FEASIBLE NODE SEARCH")
-# #     print("=" * 60)
-
-# #     print()
-
-# #     print("Job ID :", job["id"])
-# #     print("CPU Required :", job["cpu"])
-# #     print()
-
-# #     print("Feasible Nodes")
-
-# #     print("---------------------------")
-
-# #     for node in nodes:
-
-# #         print(node.node_id)
-
-# #     print("---------------------------")
-
-   
-# """
-# ============================================================
-# AEES Version 0.6
-# Adaptive Scheduling Module
-
-# File:
-# adaptive_scheduler.py
-
-# Purpose:
-# Implements the Adaptive Scheduler of AEES.
-
-# Current Features
-# ----------------
-# 1. Find feasible nodes
-# 2. Calculate Adaptive Score
-# 3. Evaluate feasible nodes
-
-# Later Versions
-# --------------
-# 4. Select Best Node
-# 5. Allocate Job
-# 6. Update Resources
-
-# ============================================================
-# """
-
-# # ============================================================
-# # Import Cluster
-# # ============================================================
-
-# from cluster_config import cluster
-
-
-# # ============================================================
-# # Adaptive Scheduler
-# # ============================================================
-
-# class AdaptiveScheduler:
-
-#     """
-#     Adaptive Scheduler
-
-#     Responsible for
-
-#     1. Finding feasible nodes
-#     2. Evaluating candidate nodes
-#     3. Selecting the best node (later)
-#     """
-
-#     # ========================================================
-#     # Constructor
-#     # ========================================================
-
-#     def __init__(self):
-
-#         self.cluster = cluster
-
-
-#     # ========================================================
-#     # Find Feasible Nodes
-#     # ========================================================
-
-#     def find_feasible_nodes(self, job):
-
-#         """
-#         Find every node capable of executing
-#         the incoming job.
-#         """
-
-#         feasible_nodes = []
-
-#         for node in self.cluster.nodes:
-
-#             if node.available_cpu >= job["cpu"]:
-
-#                 feasible_nodes.append(node)
-
-#         return feasible_nodes
-
-
-#     # ========================================================
-#     # Calculate Adaptive Score
-#     # ========================================================
-
-#     def calculate_adaptive_score(self, job, node):
-
-#         """
-#         Calculate the Adaptive Score
-#         for one feasible node.
-#         """
-
-#         # ----------------------------------------------------
-#         # CPU Availability Score
-#         # ----------------------------------------------------
-
-#         # cpu_score = node.available_cpu / node.total_cpu
-#         cpu_score = job["cpu"] / node.total_cpu
-
-
-#         # ----------------------------------------------------
-#         # CPU Utilization Score
-#         # ----------------------------------------------------
-
-#         # utilization_score = 1.0 - node.cpu_utilization()
-#         # utilization_score = 1.0 - node.utilization
-#         # utilization_score = 1.0 - node.utilization()
-#         utilization_score = 1.0 - (node.utilization() / 100.0)
-
-#         # ----------------------------------------------------
-#         # Runtime Score
-#         # ----------------------------------------------------
-
-#         predicted_runtime = job["predicted_runtime"]
-
-#         runtime_score = 1 / (1 + (predicted_runtime / 100000))
-
-
-#         # ----------------------------------------------------
-#         # Final Adaptive Score
-#         # ----------------------------------------------------
-
-#         adaptive_score = (
-
-#             0.40 * cpu_score +
-
-#             0.30 * utilization_score +
-
-#             0.30 * runtime_score
-
-#         )
-
-
-#         return {
-
-#             "cpu_score": cpu_score,
-
-#             "utilization_score": utilization_score,
-
-#             "runtime_score": runtime_score,
-
-#             "adaptive_score": adaptive_score
-
-#         }
-
-
-#     # ========================================================
-#     # Evaluate Feasible Nodes
-#     # ========================================================
-
-#     def evaluate_nodes(self, job, feasible_nodes):
-
-#         """
-#         Evaluate every feasible node.
-
-#         Returns
-#         -------
-#         List containing score information
-#         for every node.
-#         """
-
-#         evaluated_nodes = []
-
-#         for node in feasible_nodes:
-
-#             scores = self.calculate_adaptive_score(job, node)
-
-#             evaluated_nodes.append({
-
-#                 "node": node,
-
-#                 "cpu_score": scores["cpu_score"],
-
-#                 "utilization_score": scores["utilization_score"],
-
-#                 "runtime_score": scores["runtime_score"],
-
-#                 "adaptive_score": scores["adaptive_score"]
-
-#             })
-
-
-#         # Sort by Adaptive Score
-
-#         evaluated_nodes.sort(
-
-#             key=lambda x: x["adaptive_score"],
-
-#             reverse=True
-
-#         )
-
-#         return evaluated_nodes
-    
-# #     # ========================================================
-# # # Select Best Node
-# # # ========================================================
-
-# # def select_best_node(self, evaluated_nodes, job):
-
-# #     """
-# #     Select the best node.
-
-# #     If multiple nodes have the same Adaptive Score,
-# #     apply the Resource Preservation Policy.
-# #     """
-
-# #     # Highest Adaptive Score
-# #     highest_score = evaluated_nodes[0]["adaptive_score"]
-
-# #     # Nodes having the highest score
-# #     best_nodes = []
-
-# #     for item in evaluated_nodes:
-
-# #         if item["adaptive_score"] == highest_score:
-
-# #             best_nodes.append(item)
-
-# #     # ----------------------------------------------------
-# #     # Only one best node
-# #     # ----------------------------------------------------
-
-# #     if len(best_nodes) == 1:
-
-# #         return best_nodes[0]
-
-# #     # ----------------------------------------------------
-# #     # Resource Preservation Policy
-# #     # ----------------------------------------------------
-
-# #     print()
-# #     print("Tie detected...")
-# #     print("Applying Resource Preservation Policy")
-
-# #     # CPU-only job
-# #     for item in best_nodes:
-
-# #         node = item["node"]
-
-# #         if node.node_type == "CPU":
-
-# #             print("Selected CPU node to preserve GPU resources.")
-
-# #             return item
-
-# #     # GPU job (later)
-# #     # Hybrid job (later)
-
-# #     # Fallback
-# #     return best_nodes[0]
-
-
-#     # ========================================================
-#     # Select Best Node
-#     # ========================================================
-
-#     def select_best_node(self, evaluated_nodes, job):
-
-#         """
-#         Select the best node.
-
-#         If multiple nodes have the same Adaptive Score,
-#         apply the Resource Preservation Policy.
-#         """
-
-#         # Highest Adaptive Score
-#         highest_score = evaluated_nodes[0]["adaptive_score"]
-
-#         # Nodes having the highest score
-#         best_nodes = []
-
-#         for item in evaluated_nodes:
-
-#             if item["adaptive_score"] == highest_score:
-
-#                 best_nodes.append(item)
-
-#         # ----------------------------------------------------
-#         # Only one best node
-#         # ----------------------------------------------------
-
-#         if len(best_nodes) == 1:
-
-#             return best_nodes[0]
-
-#         # ----------------------------------------------------
-#         # Resource Preservation Policy
-#         # ----------------------------------------------------
-
-#         print()
-#         print("Tie detected...")
-#         print("Applying Resource Preservation Policy")
-
-#         # CPU-only job
-#         for item in best_nodes:
-
-#             node = item["node"]
-
-#             if node.node_type == "CPU":
-
-#                 print("Selected CPU node to preserve GPU resources.")
-
-#                 return item
-
-#         # Fallback
-#         return best_nodes[0]
-    
-# # ============================================================
-# # Testing
-# # ============================================================
-
-# if __name__ == "__main__":
-
-#     scheduler = AdaptiveScheduler()
-
-#     job = {
-
-#         "id": 1,
-
-#         "cpu": 32,
-
-#         "predicted_runtime": 5000
-
-#     }
-
-#     feasible_nodes = scheduler.find_feasible_nodes(job)
-
-#     evaluated_nodes = scheduler.evaluate_nodes(
-
-#         job,
-
-#         feasible_nodes
-
-#     )
-
-#     print()
-
-#     print("=" * 70)
-#     print("AEES ADAPTIVE SCHEDULER TEST")
-#     print("=" * 70)
-
-#     print()
-
-#     print("{:<8} {:>10} {:>12} {:>12} {:>12}".format(
-
-#         "Node",
-
-#         "CPU",
-
-#         "Util",
-
-#         "Runtime",
-
-#         "AEES"
-
-#     ))
-
-#     print("-" * 70)
-
-#     for item in evaluated_nodes:
-
-#         print(
-
-#             "{:<8} {:>10.2f} {:>12.2f} {:>12.2f} {:>12.3f}".format(
-
-#                 item["node"].node_id,
-
-#                 item["cpu_score"],
-
-#                 item["utilization_score"],
-
-#                 item["runtime_score"],
-
-#                 item["adaptive_score"]
-
-#             )
-
-#         )
-
 """
 ============================================================
 AEES Version 0.6
@@ -642,6 +26,12 @@ Responsibilities
 # ============================================================
 
 from cluster_config import cluster
+from policies import adaptive_resource_selection
+from policies import adaptive_load_balancing
+from policies import runtime_aware_scheduling
+from policies import resource_preservation_strategy
+from policies import error_aware_scheduling
+
 
 
 # ============================================================
@@ -695,7 +85,17 @@ class AdaptiveScheduler:
 
         cpu = job["cpu"]
 
+        # runtime = job["predicted_runtime"]
         runtime = job["predicted_runtime"]
+
+        if runtime <= 600:
+            runtime_class = "SHORT"
+
+        elif runtime <= 3600:
+            runtime_class = "MEDIUM"
+
+        else:
+            runtime_class = "LONG"
 
         # ----------------------------------------------------
         # Job Size Classification
@@ -885,18 +285,24 @@ class AdaptiveScheduler:
             final AEES Score.
         """
 
-        # ----------------------------------------------------
-        # 1. CPU Fitness
-        #
-        # Measures how well the job fits the node.
-        # Smaller leftover CPUs give a higher score.
-        # ----------------------------------------------------
+        cpu_fit_score = adaptive_resource_selection(job, node)
 
-        remaining_cpu = node.available_cpu - job["cpu"]
+        load_balance_score = adaptive_load_balancing(
+            self.cluster,
+            node
+        )
 
-        cpu_fit_score = 1.0 - (remaining_cpu / node.total_cpu)
+        runtime_score = runtime_aware_scheduling(job, node)
 
-        cpu_fit_score = max(0.0, min(cpu_fit_score, 1.0))
+        rps_score = resource_preservation_strategy(
+            job,
+            node
+        )
+
+        eas_score = error_aware_scheduling(
+            job,
+            node
+        )
 
 
         # ----------------------------------------------------
@@ -909,47 +315,38 @@ class AdaptiveScheduler:
 
         utilization_score = max(0.0, min(utilization_score, 1.0))
 
-
-        # ----------------------------------------------------
-        # 3. Runtime Score
-        #
-        # Shorter predicted jobs receive slightly
-        # higher priority.
-        # ----------------------------------------------------
-
-        runtime = job["predicted_runtime"]
-
-        runtime_score = 1 / (1 + runtime / 100000)
-
-        runtime_score = max(0.0, min(runtime_score, 1.0))
-
-
-        # ----------------------------------------------------
-        # AEES Score
-        #
-        # Version 0.6
-        # ----------------------------------------------------
-
         aees_score = (
 
-            0.50 * cpu_fit_score +
+            0.25 * cpu_fit_score +
 
-            0.20 * utilization_score +
+            0.18 * load_balance_score +
 
-            0.30 * runtime_score
+            0.12 * utilization_score +
+
+            0.18 * runtime_score +
+
+            0.12 * rps_score +
+
+            0.15 * eas_score
 
         )
-
 
         return {
 
             "cpu_fit_score": cpu_fit_score,
 
+            "load_balance_score": load_balance_score,
+
             "utilization_score": utilization_score,
 
             "runtime_score": runtime_score,
 
+            "rps_score": rps_score,
+
+            "eas_score": eas_score,
+
             "aees_score": aees_score
+
 
         }
     
@@ -992,6 +389,24 @@ class AdaptiveScheduler:
                 node
             )
 
+            # evaluated_nodes.append({
+
+            #     "node": node,
+
+            #     "cpu_fit_score":
+            #         scores["cpu_fit_score"],
+
+            #     "utilization_score":
+            #         scores["utilization_score"],
+
+            #     "runtime_score":
+            #         scores["runtime_score"],
+
+            #     "aees_score":
+            #         scores["aees_score"]
+
+            # })
+
             evaluated_nodes.append({
 
                 "node": node,
@@ -999,14 +414,23 @@ class AdaptiveScheduler:
                 "cpu_fit_score":
                     scores["cpu_fit_score"],
 
+                "load_balance_score":
+                    scores["load_balance_score"],
+
                 "utilization_score":
                     scores["utilization_score"],
 
                 "runtime_score":
                     scores["runtime_score"],
 
+                "rps_score":
+                    scores["rps_score"],
+
+                "eas_score":
+                     scores["eas_score"],
+
                 "aees_score":
-                    scores["aees_score"]
+                    scores["aees_score"]    
 
             })
 
@@ -1180,11 +604,30 @@ if __name__ == "__main__":
 
     print()
 
-    print("{:<8} {:>10} {:>12} {:>12} {:>12}".format(
+    # print("{:<8} {:>10} {:>12} {:>12} {:>12}".format(
+    #     "Node",
+    #     "CPU Fit",
+    #     "Util",
+    #     "Runtime",
+    #     "AEES"
+    # ))
+
+    # print("{:<8} {:>10} {:>10} {:>10} {:>10} {:>10}".format(
+    #         "Node",
+    #         "CPU Fit",
+    #         "ALBS",
+    #         "RAS",
+    #         "Util",
+    #         "Runtime",
+    #         "AEES"
+    #     ))
+
+    print("{:<8} {:>10} {:>10} {:>10} {:>10} {:>10}".format(
         "Node",
-        "CPU Fit",
+        "ARS",
+        "ALBS",
         "Util",
-        "Runtime",
+        "RAS",
         "AEES"
     ))
 
@@ -1192,11 +635,20 @@ if __name__ == "__main__":
 
     for item in evaluated_nodes:
 
-        print("{:<8} {:>10.2f} {:>12.2f} {:>12.2f} {:>12.3f}".format(
+        # print("{:<8} {:>10.2f} {:>12.2f} {:>12.2f} {:>12.3f}".format(
+        #     item["node"].node_id,
+        #     item["cpu_fit_score"],
+        #     item["utilization_score"],
+        #     item["runtime_score"],
+        #     item["aees_score"]
+        # ))print("{:<8} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.3f}".format(
+
+        print("{:<8} {:>8.2f} {:>8.2f} {:>8.2f} {:>8.2f} {:>8.3f}".format(
             item["node"].node_id,
             item["cpu_fit_score"],
-            item["utilization_score"],
+            item["load_balance_score"],
             item["runtime_score"],
+            item["utilization_score"],
             item["aees_score"]
         ))
 

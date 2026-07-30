@@ -146,6 +146,8 @@ def error_aware_scheduling(job, node):
 
         confidence = 0.60
 
+    confidence = job["prediction_confidence"]
+
     # -------------------------
     # Node stability
     # -------------------------

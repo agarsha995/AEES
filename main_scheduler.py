@@ -121,16 +121,32 @@ for job in selected_jobs:
     # Runtime Prediction
     # --------------------------------------------------------
 
-    predicted_runtime = predictor.predict(
+    # predicted_runtime = predictor.predict(
 
-        job,
+    #     job,
 
-        history
+    #     history
 
+    # )
+
+    # job["predicted_runtime"] = predicted_runtime
+
+    # --------------------------------------------------------
+    # Runtime Prediction
+    # --------------------------------------------------------
+
+    prediction = predictor.predict_with_confidence(
+    job,
+    history
     )
+
+    predicted_runtime = prediction["predicted_runtime"]
 
     job["predicted_runtime"] = predicted_runtime
 
+    job["prediction_uncertainty"] = prediction["uncertainty"]
+
+    job["prediction_confidence"] = prediction["confidence"]
 
     # --------------------------------------------------------
     # Analyze Job
@@ -186,17 +202,28 @@ for job in selected_jobs:
 
     print("=" * 70)
 
-    print("Job ID              :", job["id"])
+    # print("Job ID              :", job["id"])
 
-    print("CPU Required        :", job["cpu"])
+    # print("CPU Required        :", job["cpu"])
 
-    print("Predicted Runtime   :", round(predicted_runtime, 2), "sec")
+    # print("Predicted Runtime   :", round(predicted_runtime, 2), "sec")
 
-    print("Job Size            :", analysis["job_size"])
+    # print("Job Size            :", analysis["job_size"])
 
-    print("Runtime Class       :", analysis["runtime_class"])
+    # print("Runtime Class       :", analysis["runtime_class"])
 
-    print("Preferred Resource  :", analysis["preferred_resource"])
+    # print("Preferred Resource  :", analysis["preferred_resource"])
+
+    # print("======================================================================")
+    print("Job ID                  :", job["id"])
+    print("CPU Required            :", job["cpu"])
+    print("Predicted Runtime       :", round(job["predicted_runtime"], 2), "sec")
+    print("Prediction Uncertainty  :", round(job["prediction_uncertainty"], 2), "sec")
+    print("Prediction Confidence   :", round(job["prediction_confidence"], 3))
+    print("Job Size                :", analysis["job_size"])
+    print("Runtime Class           :", analysis["runtime_class"])
+    print("Preferred Resource      :", analysis["preferred_resource"])
+    print("======================================================================")
 
     print("=" * 70)
 

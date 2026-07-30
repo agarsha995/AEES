@@ -1032,7 +1032,71 @@ class EnhancedSimilarJobMedianPredictor:
                 similar.append(job["runtime"])
 
         return median(similar)
+    
+    def predict_with_confidence(self, new_job, history):
 
+        prediction = self.predict(new_job, history)
+
+        if len(history) == 0:
+
+            return {
+                "predicted_runtime": prediction,
+                "uncertainty": 0,
+                "confidence": 1.0
+            }
+
+        similar = []
+
+        requested = new_job["requested_time"]
+
+        lower = requested * (1 - self.TOLERANCE)
+        upper = requested * (1 + self.TOLERANCE)
+
+        for job in history:
+
+            if (
+                job["cpu"] == new_job["cpu"]
+                and
+                lower <= job["requested_time"] <= upper
+            ):
+
+                similar.append(job["runtime"])
+
+        if len(similar) == 0:
+
+            for job in history:
+
+                if job["cpu"] == new_job["cpu"]:
+
+                    similar.append(job["runtime"])
+
+        if len(similar) == 0:
+
+            for job in history:
+
+                similar.append(job["runtime"])
+
+        if len(similar) <= 1:
+
+            uncertainty = 0
+
+        else:
+
+            uncertainty = (max(similar) - min(similar)) / 2
+
+        confidence = 1 / (1 + (uncertainty / 1000))
+
+        confidence = max(0.0, min(confidence, 1.0))
+
+        return {
+
+            "predicted_runtime": prediction,
+
+            "uncertainty": uncertainty,
+
+            "confidence": confidence
+
+        }
 
 # ==============================================================
 # CONFIDENCE-AWARE PREDICTOR (UARP Inspired)

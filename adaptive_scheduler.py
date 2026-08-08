@@ -389,24 +389,6 @@ class AdaptiveScheduler:
                 node
             )
 
-            # evaluated_nodes.append({
-
-            #     "node": node,
-
-            #     "cpu_fit_score":
-            #         scores["cpu_fit_score"],
-
-            #     "utilization_score":
-            #         scores["utilization_score"],
-
-            #     "runtime_score":
-            #         scores["runtime_score"],
-
-            #     "aees_score":
-            #         scores["aees_score"]
-
-            # })
-
             evaluated_nodes.append({
 
                 "node": node,
@@ -455,37 +437,190 @@ class AdaptiveScheduler:
     def select_best_node(self, evaluated_nodes):
 
         """
-        Select the node with the highest
-        AEES Score.
+        Select the best node using the AEES score.
 
-        Parameters
-        ----------
-        evaluated_nodes : list
+        If multiple nodes have effectively equal AEES scores,
+        apply a hierarchical tie-breaking mechanism:
 
-            Ranked list of evaluated nodes.
-
-        Returns
-        -------
-        dict
-
-            Best node and its score.
+        1. Higher EAS score
+        2. Higher ALBS score
+        3. Higher utilization score
+        4. Lower node ID (deterministic fallback)
         """
 
         # ----------------------------------------------------
         # No feasible node
         # ----------------------------------------------------
 
-        if len(evaluated_nodes) == 0:
+        if not evaluated_nodes:
 
             return None
 
         # ----------------------------------------------------
-        # Highest AEES Score
+        # Highest AEES score
         # ----------------------------------------------------
 
-        best_node = evaluated_nodes[0]
+        best_score = evaluated_nodes[0]["aees_score"]
 
-        return best_node
+        # Floating-point tolerance
+        epsilon = 1e-6
+
+        # ----------------------------------------------------
+        # Identify nodes tied for the highest AEES score
+        # ----------------------------------------------------
+
+        tied_nodes = [
+
+            item for item in evaluated_nodes
+
+            if abs(item["aees_score"] - best_score) <= epsilon
+
+        ]
+
+        # ----------------------------------------------------
+        # No tie
+        # ----------------------------------------------------
+
+        if len(tied_nodes) == 1:
+
+            return tied_nodes[0]
+
+        # ----------------------------------------------------
+        # Tie detected
+        # ----------------------------------------------------
+
+        print()
+        print("Tie detected between candidate nodes:")
+
+        for item in tied_nodes:
+
+            print(
+                f"  {item['node'].node_id} "
+                f"(AEES={item['aees_score']:.6f}, "
+                f"EAS={item['eas_score']:.6f}, "
+                f"ALBS={item['load_balance_score']:.6f}, "
+                f"Util={item['utilization_score']:.6f})"
+            )
+
+        print("Applying hierarchical tie-breaking...")
+
+        # ----------------------------------------------------
+        # Check which criterion resolves the tie
+        # ----------------------------------------------------
+
+        # 1. Higher EAS
+        max_eas = max(
+            item["eas_score"]
+            for item in tied_nodes
+        )
+
+        eas_candidates = [
+            item for item in tied_nodes
+            if abs(item["eas_score"] - max_eas) <= epsilon
+        ]
+
+        if len(eas_candidates) == 1:
+
+            selected = eas_candidates[0]
+
+            print("Tie-break criterion: EAS")
+
+            print(
+                f"Tie-breaker selected: "
+                f"{selected['node'].node_id}"
+            )
+
+            return selected
+
+        # ----------------------------------------------------
+        # 2. Higher ALBS
+        # ----------------------------------------------------
+
+        max_albs = max(
+            item["load_balance_score"]
+            for item in eas_candidates
+        )
+
+        albs_candidates = [
+            item for item in eas_candidates
+            if abs(
+                item["load_balance_score"] - max_albs
+            ) <= epsilon
+        ]
+
+        if len(albs_candidates) == 1:
+
+            selected = albs_candidates[0]
+
+            print("Tie-break criterion: ALBS")
+
+            print(
+                f"Tie-breaker selected: "
+                f"{selected['node'].node_id}"
+            )
+
+            return selected
+
+        # ----------------------------------------------------
+        # 3. Higher utilization score
+        # ----------------------------------------------------
+
+        max_utilization_score = max(
+            item["utilization_score"]
+            for item in albs_candidates
+        )
+
+        utilization_candidates = [
+
+            item for item in albs_candidates
+
+            if abs(
+                item["utilization_score"]
+                - max_utilization_score
+            ) <= epsilon
+
+        ]
+
+        if len(utilization_candidates) == 1:
+
+            selected = utilization_candidates[0]
+
+            print("Tie-break criterion: Utilization Score")
+
+            print(
+                f"Tie-breaker selected: "
+                f"{selected['node'].node_id}"
+            )
+
+            return selected
+
+        # ----------------------------------------------------
+        # 4. Lower Node ID
+        # ----------------------------------------------------
+
+        utilization_candidates.sort(
+
+            key=lambda item: int(
+                ''.join(
+                    filter(
+                        str.isdigit,
+                        item["node"].node_id
+                    )
+                ) or 0
+            )
+
+        )
+
+        selected = utilization_candidates[0]
+
+        print("Tie-break criterion: Node ID")
+
+        print(
+            f"Tie-breaker selected: "
+            f"{selected['node'].node_id}"
+        )
+
+        return selected
     
     # ========================================================
     # Allocate Job

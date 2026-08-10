@@ -1,10 +1,12 @@
+cat > .gitignore <<'EOF'
 venv/
-__pycache__/
+.venv/
+**pycache**/
 *.pyc
 *.save
 .vscode/
 .idea/
 
-
 dcgm.csv
 scheduler_data.csv
+EOF

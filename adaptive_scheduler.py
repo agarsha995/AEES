@@ -28,6 +28,7 @@ Responsibilities
 from cluster_config import cluster
 from policies import adaptive_resource_selection
 from policies import adaptive_load_balancing
+from policies import utilization_score
 from policies import runtime_aware_scheduling
 from policies import resource_preservation_strategy
 from policies import error_aware_scheduling
@@ -287,9 +288,14 @@ class AdaptiveScheduler:
 
         cpu_fit_score = adaptive_resource_selection(job, node)
 
+        # load_balance_score = adaptive_load_balancing(
+        #     self.cluster,
+        #     node
+        # )
         load_balance_score = adaptive_load_balancing(
             self.cluster,
-            node
+            node,
+            job
         )
 
         runtime_score = runtime_aware_scheduling(job, node)

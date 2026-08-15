@@ -92,10 +92,18 @@ class Node:
 
         """
         Returns True if the node has sufficient
-        available resources.
+        CPU and GPU resources for the job.
         """
 
-        if self.available_cpu < job["cpu"]:
+        required_cpu = job.get("cpu", 0)
+        required_gpu = job.get("gpu", 0)
+
+        # CPU feasibility
+        if self.available_cpu < required_cpu:
+            return False
+
+        # GPU feasibility
+        if self.available_gpu < required_gpu:
             return False
 
         return True
@@ -108,14 +116,23 @@ class Node:
     def allocate(self, job):
 
         """
-        Allocate resources to a job.
+        Allocate CPU and GPU resources to a job.
         """
 
-        self.available_cpu -= job["cpu"]
+        required_cpu = job.get("cpu", 0)
+        required_gpu = job.get("gpu", 0)
+
+        if not self.can_allocate(job):
+            return False
+
+        self.available_cpu -= required_cpu
+        self.available_gpu -= required_gpu
 
         self.running_jobs.append(job["id"])
 
         self.status = "BUSY"
+
+        return True
 
 
     # ========================================================
@@ -125,10 +142,15 @@ class Node:
     def release(self, job):
 
         """
-        Release resources after job completion.
+        Release CPU and GPU resources after
+        job completion.
         """
 
-        self.available_cpu += job["cpu"]
+        required_cpu = job.get("cpu", 0)
+        required_gpu = job.get("gpu", 0)
+
+        self.available_cpu += required_cpu
+        self.available_gpu += required_gpu
 
         if job["id"] in self.running_jobs:
 
@@ -152,6 +174,19 @@ class Node:
         used = self.total_cpu - self.available_cpu
 
         return (used / self.total_cpu) * 100
+
+    def gpu_utilization(self):
+
+        """
+        Returns current GPU utilization (%).
+        """
+
+        if self.total_gpu == 0:
+            return 0.0
+
+        used = self.total_gpu - self.available_gpu
+
+        return (used / self.total_gpu) * 100
 
 
     # ========================================================

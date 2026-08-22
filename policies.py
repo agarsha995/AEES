@@ -534,70 +534,273 @@ def runtime_aware_scheduling(job, node):
 
     return 0.0
 
+# ============================================================
+# Resource Preservation Strategy (RPS)
+# ============================================================
+
 def resource_preservation_strategy(job, node):
     """
     Resource Preservation Strategy (RPS)
 
-    Preserve useful remaining resources
-    after allocating a job.
+    Rewards candidate resources that preserve useful
+    capacity after allocating the current job.
+
+    Job types
+    ----------
+    CPU-only:
+        Preserves CPU capacity.
+
+    GPU-only:
+        Preserves GPU capacity.
+
+    CPU + GPU:
+        Considers both CPU and GPU preservation.
+
+    Higher score = more resource capacity preserved
+    after allocation.
     """
 
-    remaining_cpu = node.available_cpu - job["cpu"]
+    required_cpu = job.get("cpu", 0)
+    required_gpu = job.get("gpu", 0)
 
-    if remaining_cpu < 0:
-        return 0.0
+    # ========================================================
+    # CPU-only job
+    # ========================================================
 
-    remaining_ratio = remaining_cpu / node.total_cpu
+    if required_cpu > 0 and required_gpu == 0:
 
-    return max(0.0, min(remaining_ratio, 1.0))
+        if node.total_cpu <= 0:
+            return 0.0
+
+        remaining_cpu = (
+            node.available_cpu - required_cpu
+        )
+
+        if remaining_cpu < 0:
+            return 0.0
+
+        cpu_ratio = (
+            remaining_cpu / node.total_cpu
+        )
+
+        return max(
+            0.0,
+            min(cpu_ratio, 1.0)
+        )
+
+    # ========================================================
+    # GPU-only job
+    # ========================================================
+
+    if required_cpu == 0 and required_gpu > 0:
+
+        if node.total_gpu <= 0:
+            return 0.0
+
+        remaining_gpu = (
+            node.available_gpu - required_gpu
+        )
+
+        if remaining_gpu < 0:
+            return 0.0
+
+        gpu_ratio = (
+            remaining_gpu / node.total_gpu
+        )
+
+        return max(
+            0.0,
+            min(gpu_ratio, 1.0)
+        )
+
+    # ========================================================
+    # CPU + GPU job
+    # ========================================================
+
+    if required_cpu > 0 and required_gpu > 0:
+
+        if node.total_cpu <= 0 or node.total_gpu <= 0:
+            return 0.0
+
+        remaining_cpu = (
+            node.available_cpu - required_cpu
+        )
+
+        remaining_gpu = (
+            node.available_gpu - required_gpu
+        )
+
+        if remaining_cpu < 0 or remaining_gpu < 0:
+            return 0.0
+
+        cpu_ratio = (
+            remaining_cpu / node.total_cpu
+        )
+
+        gpu_ratio = (
+            remaining_gpu / node.total_gpu
+        )
+
+        score = (
+            0.50 * cpu_ratio
+            +
+            0.50 * gpu_ratio
+        )
+
+        return max(
+            0.0,
+            min(score, 1.0)
+        )
+
+    # ========================================================
+    # Invalid job
+    # ========================================================
+
+    return 0.0
+
+# ============================================================
+# Error-Aware Scheduling (EAS)
+# ============================================================
 
 def error_aware_scheduling(job, node):
     """
     Error-Aware Scheduling (EAS)
 
-    Estimate scheduling confidence based on
-    runtime prediction confidence and node stability.
+    Evaluates how confidently the predicted runtime can be
+    used for scheduling.
+
+    EAS considers:
+
+    1. Runtime prediction confidence
+    2. Remaining resource capacity after allocation
+
+    Higher score = higher scheduling confidence and
+    better resource stability.
+
+    Job types
+    ----------
+    CPU-only:
+        CPU resource stability is considered.
+
+    GPU-only:
+        GPU resource stability is considered.
+
+    CPU + GPU:
+        Both CPU and GPU stability are considered.
     """
 
-    runtime = job["predicted_runtime"]
+    confidence = job.get("prediction_confidence", 0.0)
 
-    # -------------------------
-    # Prediction confidence
-    # -------------------------
+    # Keep confidence within [0, 1]
+    confidence = max(
+        0.0,
+        min(float(confidence), 1.0)
+    )
 
-    if runtime <= 600:
+    required_cpu = job.get("cpu", 0)
+    required_gpu = job.get("gpu", 0)
 
-        confidence = 1.00
+    # ========================================================
+    # CPU resource stability
+    # ========================================================
 
-    elif runtime <= 3600:
+    if required_cpu > 0:
 
-        confidence = 0.80
+        if node.total_cpu <= 0:
+            return 0.0
+
+        remaining_cpu = (
+            node.available_cpu - required_cpu
+        )
+
+        if remaining_cpu < 0:
+            return 0.0
+
+        cpu_stability = (
+            remaining_cpu / node.total_cpu
+        )
+
+        cpu_stability = max(
+            0.0,
+            min(cpu_stability, 1.0)
+        )
 
     else:
 
-        confidence = 0.60
+        cpu_stability = None
 
-    confidence = job["prediction_confidence"]
+    # ========================================================
+    # GPU resource stability
+    # ========================================================
 
-    # -------------------------
-    # Node stability
-    # -------------------------
+    if required_gpu > 0:
 
-    remaining_cpu = node.available_cpu - job["cpu"]
+        if node.total_gpu <= 0:
+            return 0.0
 
-    remaining_ratio = max(
-        0.0,
-        remaining_cpu / node.total_cpu
-    )
+        remaining_gpu = (
+            node.available_gpu - required_gpu
+        )
 
-    # -------------------------
-    # Final confidence
-    # -------------------------
+        if remaining_gpu < 0:
+            return 0.0
+
+        gpu_stability = (
+            remaining_gpu / node.total_gpu
+        )
+
+        gpu_stability = max(
+            0.0,
+            min(gpu_stability, 1.0)
+        )
+
+    else:
+
+        gpu_stability = None
+
+    # ========================================================
+    # CPU-only job
+    # ========================================================
+
+    if required_cpu > 0 and required_gpu == 0:
+
+        stability = cpu_stability
+
+    # ========================================================
+    # GPU-only job
+    # ========================================================
+
+    elif required_cpu == 0 and required_gpu > 0:
+
+        stability = gpu_stability
+
+    # ========================================================
+    # CPU + GPU job
+    # ========================================================
+
+    elif required_cpu > 0 and required_gpu > 0:
+
+        stability = (
+            0.50 * cpu_stability
+            +
+            0.50 * gpu_stability
+        )
+
+    else:
+
+        return 0.0
+
+    # ========================================================
+    # Final EAS score
+    # ========================================================
 
     score = (
         0.70 * confidence
         +
-        0.30 * remaining_ratio
+        0.30 * stability
     )
 
-    return max(0.0, min(score, 1.0))
+    return max(
+        0.0,
+        min(score, 1.0)
+    )

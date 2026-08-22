@@ -804,3 +804,80 @@ def error_aware_scheduling(job, node):
         0.0,
         min(score, 1.0)
     )
+# ============================================================
+# AEES Aggregation
+# ============================================================
+
+def aees_score(job, node, cluster):
+    """
+    Compute the final AEES scheduling score.
+
+    AEES combines six scheduling criteria:
+
+        ARS  = Adaptive Resource Selection
+        ALBS = Adaptive Load Balancing Strategy
+        Util = Resource Utilization
+        RAS  = Runtime-Aware Scheduling
+        RPS  = Resource Preservation Strategy
+        EAS  = Error-Aware Scheduling
+
+    Higher score = better candidate resource.
+    """
+
+    # --------------------------------------------------------
+    # Individual policy scores
+    # --------------------------------------------------------
+
+    ars = adaptive_resource_selection(
+        job,
+        node
+    )
+
+    albs = adaptive_load_balancing(
+        cluster,
+        node,
+        job
+    )
+
+    util = utilization_score(
+        job,
+        node
+    )
+
+    ras = runtime_aware_scheduling(
+        job,
+        node
+    )
+
+    rps = resource_preservation_strategy(
+        job,
+        node
+    )
+
+    eas = error_aware_scheduling(
+        job,
+        node
+    )
+
+    # --------------------------------------------------------
+    # Weighted AEES aggregation
+    # --------------------------------------------------------
+
+    score = (
+        0.25 * ars
+        +
+        0.18 * albs
+        +
+        0.12 * util
+        +
+        0.18 * ras
+        +
+        0.12 * rps
+        +
+        0.15 * eas
+    )
+
+    return max(
+        0.0,
+        min(score, 1.0)
+    )

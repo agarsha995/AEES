@@ -157,10 +157,19 @@ class MITSupercloudReader:
             start = float(start)
             end = float(end)
 
+            # ----------------------------------------------------
+            # Invalid / missing timestamps
+            # ----------------------------------------------------
+
+            if start < 0 or end < 0:
+                return None
+
+            if end < start:
+                return None
+
             runtime = end - start
 
             if runtime > 0:
-
                 return runtime
 
         except (ValueError, TypeError):

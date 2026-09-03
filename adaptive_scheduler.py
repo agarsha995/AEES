@@ -64,6 +64,38 @@ class AdaptiveScheduler:
         # Running jobs currently executing
         self.running_jobs = []
 
+# ========================================================
+# Apply MIT Runtime Prediction
+# ========================================================
+
+    def apply_runtime_prediction(self, job, predictor):
+
+        """
+        Generate and attach an MIT runtime prediction
+        to the job before AEES analysis.
+        """
+
+        prediction = predictor.predict(job)
+
+        # ----------------------------------------------------
+        # Attach prediction results to the job
+        # ----------------------------------------------------
+
+        job["predicted_runtime"] = prediction["predicted_runtime"]
+
+        job["prediction_confidence"] = prediction["confidence"]
+
+        job["prediction_uncertainty"] = prediction["uncertainty"]
+
+        job["prediction_relative_uncertainty"] = (
+            prediction["relative_uncertainty"]
+        )
+
+        job["similar_jobs"] = prediction["similar_jobs"]
+
+        job["prediction_level"] = prediction["prediction_level"]
+
+        return prediction
     # ========================================================
     # Analyze Job
     # ========================================================
@@ -173,19 +205,41 @@ class AdaptiveScheduler:
     # ========================================================
 
     def determine_resource_type(self, job):
-
         """
-        Determine the preferred resource type.
+        Determine the resource type required by the job.
 
-        Version 0.6
+        CPU-only:
+            CPU > 0, GPU = 0
 
-        HPC2N contains CPU jobs only.
+        GPU-only:
+            CPU = 0, GPU > 0
 
-        Future versions will support
+        CPU + GPU:
+            CPU > 0, GPU > 0
 
-        • GPU jobs
-        • Hybrid jobs
+        If the job already contains a valid resource_type,
+        use it directly.
         """
+
+        # Use the resource type already assigned to the job
+        # when available.
+        resource_type = job.get("resource_type")
+
+        if resource_type in ("CPU", "GPU", "CPU+GPU"):
+            return resource_type
+
+        # Otherwise determine it from CPU/GPU requirements.
+        cpu = job.get("cpu", 0)
+        gpu = job.get("gpu", 0)
+
+        if cpu > 0 and gpu > 0:
+            return "CPU+GPU"
+
+        elif gpu > 0:
+            return "GPU"
+
+        elif cpu > 0:
+            return "CPU"
 
         return "CPU"
     
@@ -193,71 +247,121 @@ class AdaptiveScheduler:
     # Find Feasible Nodes
     # ========================================================
 
+    # def find_feasible_nodes(self, job, resource_type):
+
+    #     """
+    #     Find all feasible nodes for the incoming job.
+
+    #     Parameters
+    #     ----------
+    #     job : dict
+
+    #         Incoming HPC job.
+
+    #     resource_type : str
+
+    #         Preferred resource type
+    #         (CPU / GPU / HYBRID)
+
+    #     Returns
+    #     -------
+    #     feasible_nodes : list
+
+    #         List of nodes capable of
+    #         executing the job.
+    #     """
+
+    #     feasible_nodes = []
+
+    #     # ----------------------------------------------------
+    #     # Search Cluster
+    #     # ----------------------------------------------------
+
+    #     for node in self.cluster.nodes:
+
+    #         # ----------------------------------------------
+    #         # Resource Type Check
+    #         # ----------------------------------------------
+
+    #         if resource_type == "CPU":
+
+    #             if node.node_type != "CPU":
+
+    #                 continue
+
+    #         elif resource_type == "GPU":
+
+    #             if node.node_type != "GPU":
+
+    #                 continue
+
+    #         elif resource_type == "HYBRID":
+
+    #             if node.node_type != "HYBRID":
+
+    #                 continue
+
+    #         # ----------------------------------------------
+    #         # CPU Availability Check
+    #         # ----------------------------------------------
+
+    #         if node.available_cpu < job["cpu"]:
+
+    #             continue
+
+    #         # ----------------------------------------------
+    #         # Node is Feasible
+    #         # ----------------------------------------------
+
+    #         feasible_nodes.append(node)
+
+    #     return feasible_nodes
+
     def find_feasible_nodes(self, job, resource_type):
-
         """
-        Find all feasible nodes for the incoming job.
+        Find nodes that can satisfy the job's CPU/GPU requirements.
 
-        Parameters
-        ----------
-        job : dict
+        CPU jobs:
+            Can run on any node with sufficient CPU.
 
-            Incoming HPC job.
+        GPU jobs:
+            Require a GPU-capable node with sufficient CPU and GPU.
 
-        resource_type : str
-
-            Preferred resource type
-            (CPU / GPU / HYBRID)
-
-        Returns
-        -------
-        feasible_nodes : list
-
-            List of nodes capable of
-            executing the job.
+        CPU+GPU jobs:
+            Require a GPU-capable node with sufficient CPU and GPU.
         """
 
         feasible_nodes = []
 
-        # ----------------------------------------------------
-        # Search Cluster
-        # ----------------------------------------------------
+        required_cpu = job.get("cpu", 0)
+        required_gpu = job.get("gpu", 0)
 
         for node in self.cluster.nodes:
 
-            # ----------------------------------------------
-            # Resource Type Check
-            # ----------------------------------------------
+            # ----------------------------------------------------
+            # CPU requirement
+            # ----------------------------------------------------
 
-            if resource_type == "CPU":
-
-                if node.node_type != "CPU":
-
-                    continue
-
-            elif resource_type == "GPU":
-
-                if node.node_type != "GPU":
-
-                    continue
-
-            elif resource_type == "HYBRID":
-
-                if node.node_type != "HYBRID":
-
-                    continue
-
-            # ----------------------------------------------
-            # CPU Availability Check
-            # ----------------------------------------------
-
-            if node.available_cpu < job["cpu"]:
-
+            if node.available_cpu < required_cpu:
                 continue
 
-            # ----------------------------------------------
-            # Node is Feasible
-            # ----------------------------------------------
+            # ----------------------------------------------------
+            # GPU requirement
+            # ----------------------------------------------------
+
+            if required_gpu > 0:
+
+                # Node must have GPUs
+                if node.total_gpu <= 0:
+                    continue
+
+                # Node must have enough available GPUs
+                if node.available_gpu < required_gpu:
+                    continue
+
+            # ----------------------------------------------------
+            # Node satisfies all resource requirements
+            # ----------------------------------------------------
 
             feasible_nodes.append(node)
 
@@ -683,128 +787,242 @@ class AdaptiveScheduler:
 # Testing
 # ============================================================
 
+# if __name__ == "__main__":
+
+#     from read_hpc2n import jobs
+#     from workload_profiler import WorkloadProfiler
+
+#     scheduler = AdaptiveScheduler()
+
+#     # --------------------------------------------------------
+#     # Build Workload Profile
+#     # --------------------------------------------------------
+
+#     profiler = WorkloadProfiler(jobs)
+
+#     workload_profile = profiler.build_workload_profile()
+
+#     # --------------------------------------------------------
+#     # Example Job
+#     # --------------------------------------------------------
+
+#     job = jobs[0].copy()
+
+#     # Temporary runtime prediction
+#     job["predicted_runtime"] = job["runtime"]
+
+#     # --------------------------------------------------------
+#     # Adaptive Analysis
+#     # --------------------------------------------------------
+
+#     analysis = scheduler.analyze_job(
+#         job,
+#         workload_profile
+#     )
+
+#     feasible_nodes = scheduler.find_feasible_nodes(
+#         job,
+#         analysis["preferred_resource"]
+#     )
+
+#     evaluated_nodes = scheduler.evaluate_nodes(
+#         job,
+#         feasible_nodes
+#     )
+
+#     selected = scheduler.select_best_node(
+#         evaluated_nodes
+#     )
+
+#     print()
+#     print("=" * 70)
+#     print("AEES ADAPTIVE SCHEDULER TEST")
+#     print("=" * 70)
+
+#     print()
+#     print("Job ID             :", job["id"])
+#     print("CPU Required       :", job["cpu"])
+#     print("Predicted Runtime  :", job["predicted_runtime"])
+#     print("Job Size           :", analysis["job_size"])
+#     print("Runtime Class      :", analysis["runtime_class"])
+#     print("Preferred Resource :", analysis["preferred_resource"])
+
+#     print()
+
+#     # print("{:<8} {:>10} {:>12} {:>12} {:>12}".format(
+#     #     "Node",
+#     #     "CPU Fit",
+#     #     "Util",
+#     #     "Runtime",
+#     #     "AEES"
+#     # ))
+
+#     # print("{:<8} {:>10} {:>10} {:>10} {:>10} {:>10}".format(
+#     #         "Node",
+#     #         "CPU Fit",
+#     #         "ALBS",
+#     #         "RAS",
+#     #         "Util",
+#     #         "Runtime",
+#     #         "AEES"
+#     #     ))
+
+#     print("{:<8} {:>10} {:>10} {:>10} {:>10} {:>10}".format(
+#         "Node",
+#         "ARS",
+#         "ALBS",
+#         "Util",
+#         "RAS",
+#         "AEES"
+#     ))
+
+#     print("-" * 70)
+
+#     for item in evaluated_nodes:
+
+#         # print("{:<8} {:>10.2f} {:>12.2f} {:>12.2f} {:>12.3f}".format(
+#         #     item["node"].node_id,
+#         #     item["cpu_fit_score"],
+#         #     item["utilization_score"],
+#         #     item["runtime_score"],
+#         #     item["aees_score"]
+#         # ))print("{:<8} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.3f}".format(
+
+#         print("{:<8} {:>8.2f} {:>8.2f} {:>8.2f} {:>8.2f} {:>8.3f}".format(
+#             item["node"].node_id,
+#             item["cpu_fit_score"],
+#             item["load_balance_score"],
+#             item["runtime_score"],
+#             item["utilization_score"],
+#             item["aees_score"]
+#         ))
+
+#     print()
+
+#     if selected is not None:
+
+#         scheduler.allocate_job(
+#             job,
+#             selected["node"]
+#         )
+
+#         print("Selected Node :", selected["node"].node_id)
+#         print("AEES Score    :", round(selected["aees_score"], 3))
+
+#     else:
+
+#         print("No feasible node found.")
+
+# Testing Job Allocation and Release
+
 if __name__ == "__main__":
 
     from read_hpc2n import jobs
-    from workload_profiler import WorkloadProfiler
+    from mit_supercloud_reader import MITSupercloudReader
+    from mit_runtime_predictor import MITRuntimePredictor
+
+    # --------------------------------------------------------
+    # Load MIT jobs
+    # --------------------------------------------------------
+
+    reader = MITSupercloudReader(
+        "scheduler_data.csv",
+        "dcgm.csv"
+    )
+
+    mit_jobs = reader.build_jobs()
+
+    # --------------------------------------------------------
+    # Create MIT runtime predictor
+    # --------------------------------------------------------
+
+    predictor = MITRuntimePredictor(mit_jobs)
 
     scheduler = AdaptiveScheduler()
 
     # --------------------------------------------------------
-    # Build Workload Profile
+    # Select one real MIT job
     # --------------------------------------------------------
 
-    profiler = WorkloadProfiler(jobs)
-
-    workload_profile = profiler.build_workload_profile()
-
+    # job = mit_jobs[0].copy()
     # --------------------------------------------------------
-    # Example Job
-    # --------------------------------------------------------
+# Find a MIT job with a valid runtime and prediction
+# --------------------------------------------------------
 
-    job = jobs[0].copy()
+    job = None
+    prediction = None
 
-    # Temporary runtime prediction
-    job["predicted_runtime"] = job["runtime"]
+    for candidate in mit_jobs:
 
-    # --------------------------------------------------------
-    # Adaptive Analysis
-    # --------------------------------------------------------
+        if candidate.get("runtime") is None:
+            continue
 
-    analysis = scheduler.analyze_job(
-        job,
-        workload_profile
-    )
+        if candidate.get("runtime") <= 0:
+            continue
 
-    feasible_nodes = scheduler.find_feasible_nodes(
-        job,
-        analysis["preferred_resource"]
-    )
+        test_candidate = candidate.copy()
 
-    evaluated_nodes = scheduler.evaluate_nodes(
-        job,
-        feasible_nodes
-    )
-
-    selected = scheduler.select_best_node(
-        evaluated_nodes
-    )
-
-    print()
-    print("=" * 70)
-    print("AEES ADAPTIVE SCHEDULER TEST")
-    print("=" * 70)
-
-    print()
-    print("Job ID             :", job["id"])
-    print("CPU Required       :", job["cpu"])
-    print("Predicted Runtime  :", job["predicted_runtime"])
-    print("Job Size           :", analysis["job_size"])
-    print("Runtime Class      :", analysis["runtime_class"])
-    print("Preferred Resource :", analysis["preferred_resource"])
-
-    print()
-
-    # print("{:<8} {:>10} {:>12} {:>12} {:>12}".format(
-    #     "Node",
-    #     "CPU Fit",
-    #     "Util",
-    #     "Runtime",
-    #     "AEES"
-    # ))
-
-    # print("{:<8} {:>10} {:>10} {:>10} {:>10} {:>10}".format(
-    #         "Node",
-    #         "CPU Fit",
-    #         "ALBS",
-    #         "RAS",
-    #         "Util",
-    #         "Runtime",
-    #         "AEES"
-    #     ))
-
-    print("{:<8} {:>10} {:>10} {:>10} {:>10} {:>10}".format(
-        "Node",
-        "ARS",
-        "ALBS",
-        "Util",
-        "RAS",
-        "AEES"
-    ))
-
-    print("-" * 70)
-
-    for item in evaluated_nodes:
-
-        # print("{:<8} {:>10.2f} {:>12.2f} {:>12.2f} {:>12.3f}".format(
-        #     item["node"].node_id,
-        #     item["cpu_fit_score"],
-        #     item["utilization_score"],
-        #     item["runtime_score"],
-        #     item["aees_score"]
-        # ))print("{:<8} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.2f} {:>10.3f}".format(
-
-        print("{:<8} {:>8.2f} {:>8.2f} {:>8.2f} {:>8.2f} {:>8.3f}".format(
-            item["node"].node_id,
-            item["cpu_fit_score"],
-            item["load_balance_score"],
-            item["runtime_score"],
-            item["utilization_score"],
-            item["aees_score"]
-        ))
-
-    print()
-
-    if selected is not None:
-
-        scheduler.allocate_job(
-            job,
-            selected["node"]
+        test_prediction = predictor.predict(
+            test_candidate
         )
 
-        print("Selected Node :", selected["node"].node_id)
-        print("AEES Score    :", round(selected["aees_score"], 3))
+        if test_prediction["predicted_runtime"] is not None:
 
-    else:
+            job = test_candidate
+            prediction = test_prediction
+            break
 
-        print("No feasible node found.")
+if job is None:
+
+    print("No MIT job with a valid prediction was found.")
+    exit()
+
+    print()
+    print("=" * 70)
+    print("MIT RUNTIME PREDICTOR → AEES CONNECTION TEST")
+    print("=" * 70)
+
+    print()
+    print("MIT Job:")
+    print("ID:", job["id"])
+    print("CPU:", job["cpu"])
+    print("GPU:", job["gpu"])
+    print("Resource Type:", job["resource_type"])
+    print("Actual Runtime:", job["runtime"])
+
+    # --------------------------------------------------------
+    # Apply runtime prediction
+    # --------------------------------------------------------
+
+    prediction = scheduler.apply_runtime_prediction(
+        job,
+        predictor
+    )
+
+    print()
+    print("Prediction Result:")
+    print("Predicted Runtime:", prediction["predicted_runtime"])
+    print("Uncertainty:", prediction["uncertainty"])
+    print(
+        "Relative Uncertainty:",
+        prediction["relative_uncertainty"]
+    )
+    print("Confidence:", prediction["confidence"])
+    print("Similar Jobs:", prediction["similar_jobs"])
+    print("Prediction Level:", prediction["prediction_level"])
+
+    # --------------------------------------------------------
+    # Verify fields attached to job
+    # --------------------------------------------------------
+
+    print()
+    print("AEES Job Prediction Fields:")
+    print("predicted_runtime:", job["predicted_runtime"])
+    print("prediction_confidence:", job["prediction_confidence"])
+    print("prediction_uncertainty:", job["prediction_uncertainty"])
+    print(
+        "prediction_relative_uncertainty:",
+        job["prediction_relative_uncertainty"]
+    )
+    print("similar_jobs:", job["similar_jobs"])
+    print("prediction_level:", job["prediction_level"])

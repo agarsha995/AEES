@@ -917,7 +917,6 @@ class AdaptiveScheduler:
 
 if __name__ == "__main__":
 
-    from read_hpc2n import jobs
     from mit_supercloud_reader import MITSupercloudReader
     from mit_runtime_predictor import MITRuntimePredictor
 
@@ -932,54 +931,48 @@ if __name__ == "__main__":
 
     mit_jobs = reader.build_jobs()
 
-    # --------------------------------------------------------
-    # Create MIT runtime predictor
-    # --------------------------------------------------------
+    scheduler = AdaptiveScheduler()
 
     predictor = MITRuntimePredictor(mit_jobs)
 
-    scheduler = AdaptiveScheduler()
-
     # --------------------------------------------------------
-    # Select one real MIT job
+    # Select ONE real MIT job manually
     # --------------------------------------------------------
 
-    # job = mit_jobs[0].copy()
+    job = next(
+        job.copy()
+        for job in mit_jobs
+        if job["id"] == 30582671978
+    )
+
     # --------------------------------------------------------
-# Find a MIT job with a valid runtime and prediction
-# --------------------------------------------------------
+    # Apply REAL runtime prediction
+    # --------------------------------------------------------
 
-    job = None
-    prediction = None
+    prediction = scheduler.apply_runtime_prediction(
+        job,
+        predictor
+    )
 
-    for candidate in mit_jobs:
 
-        if candidate.get("runtime") is None:
-            continue
+    # --------------------------------------------------------
+    # Manually provide prediction information
+    # --------------------------------------------------------
 
-        if candidate.get("runtime") <= 0:
-            continue
+    # job["predicted_runtime"] = 3.0
+    # job["prediction_confidence"] = 0.80
+    # job["prediction_uncertainty"] = 0.6
+    # job["prediction_relative_uncertainty"] = 0.20
+    # job["similar_jobs"] = 10
+    # job["prediction_level"] = 1
 
-        test_candidate = candidate.copy()
-
-        test_prediction = predictor.predict(
-            test_candidate
-        )
-
-        if test_prediction["predicted_runtime"] is not None:
-
-            job = test_candidate
-            prediction = test_prediction
-            break
-
-if job is None:
-
-    print("No MIT job with a valid prediction was found.")
-    exit()
+    # --------------------------------------------------------
+    # Display MIT job
+    # --------------------------------------------------------
 
     print()
     print("=" * 70)
-    print("MIT RUNTIME PREDICTOR → AEES CONNECTION TEST")
+    print("REAL MIT RUNTIME PREDICTOR → AEES TEST")
     print("=" * 70)
 
     print()
@@ -990,39 +983,89 @@ if job is None:
     print("Resource Type:", job["resource_type"])
     print("Actual Runtime:", job["runtime"])
 
+    print()
+    print("Real Predictor Output:")
+    print("Predicted Runtime:", job["predicted_runtime"])
+    print("Confidence:", job["prediction_confidence"])
+    print("Uncertainty:", job["prediction_uncertainty"])
+
     # --------------------------------------------------------
-    # Apply runtime prediction
+    # Analyze job with AEES
     # --------------------------------------------------------
 
-    prediction = scheduler.apply_runtime_prediction(
+    # analysis = scheduler.analyze_job(
+    #     job,
+    #     {
+    #         "runtime_statistics": {
+    #             "mean": job["predicted_runtime"],
+    #             "std": job["prediction_uncertainty"]
+    #         }
+    #     }
+    # )
+    analysis = scheduler.analyze_job(
         job,
-        predictor
+        {
+            "runtime_statistics": {
+                "q1": 1.0,
+                "q3": 5.0
+            }
+        }
     )
 
     print()
-    print("Prediction Result:")
-    print("Predicted Runtime:", prediction["predicted_runtime"])
-    print("Uncertainty:", prediction["uncertainty"])
-    print(
-        "Relative Uncertainty:",
-        prediction["relative_uncertainty"]
-    )
-    print("Confidence:", prediction["confidence"])
-    print("Similar Jobs:", prediction["similar_jobs"])
-    print("Prediction Level:", prediction["prediction_level"])
+    print("Job Analysis:")
+    print(analysis)
 
     # --------------------------------------------------------
-    # Verify fields attached to job
+    # Determine resource type
     # --------------------------------------------------------
+
+    resource_type = scheduler.determine_resource_type(job)
 
     print()
-    print("AEES Job Prediction Fields:")
-    print("predicted_runtime:", job["predicted_runtime"])
-    print("prediction_confidence:", job["prediction_confidence"])
-    print("prediction_uncertainty:", job["prediction_uncertainty"])
-    print(
-        "prediction_relative_uncertainty:",
-        job["prediction_relative_uncertainty"]
+    print("Resource Type:", resource_type)
+
+    # --------------------------------------------------------
+    # Find feasible heterogeneous nodes
+    # --------------------------------------------------------
+
+    feasible_nodes = scheduler.find_feasible_nodes(
+        job,
+        resource_type
     )
-    print("similar_jobs:", job["similar_jobs"])
-    print("prediction_level:", job["prediction_level"])
+
+    print()
+    print("Feasible Nodes:")
+
+    for node in feasible_nodes:
+        print(
+            node.node_id,
+            "CPU:", node.available_cpu,
+            "GPU:", node.available_gpu
+        )
+
+    # --------------------------------------------------------
+    # Evaluate and select best node
+    # --------------------------------------------------------
+
+    # selected_node = scheduler.select_best_node(
+    #     job,
+    #     feasible_nodes
+    # )
+    evaluated_nodes = scheduler.evaluate_nodes(
+        job,
+        feasible_nodes
+    )
+
+    selected = scheduler.select_best_node(
+        evaluated_nodes
+    )
+
+    print()
+    print("Selected Node:", selected["node"].node_id)
+    print("AEES Score:", round(selected["aees_score"], 3))
+
+    print()
+    print("=" * 70)
+    print("MANUAL MIT JOB → AEES TEST COMPLETED")
+    print("=" * 70)

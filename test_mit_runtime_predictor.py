@@ -89,6 +89,10 @@ for job in test_jobs:
     # print("Actual Runtime      :", job["runtime"])
 
     # print("Predicted Runtime   :", prediction)
+    print("Current Job ID      :", job["id"])
+    print("CPU                 :", job["cpu"])
+    print("GPU                 :", job["gpu"])
+    print("Resource Type       :", job["resource_type"])
     print("Predicted Runtime   :", result["predicted_runtime"])
     print("Uncertainty         :", result["uncertainty"])
     print("Relative Uncertainty:", result["relative_uncertainty"])

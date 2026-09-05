@@ -421,9 +421,17 @@ class AdaptiveScheduler:
         # Prefer nodes with lower utilization.
         # ----------------------------------------------------
 
-        utilization_score = 1.0 - (node.utilization() / 100.0)
+        # utilization_score = 1.0 - (node.utilization() / 100.0)
 
-        utilization_score = max(0.0, min(utilization_score, 1.0))
+        # utilization_score = max(0.0, min(utilization_score, 1.0))
+        # ----------------------------------------------------
+        # 2. Utilization Score
+        # ----------------------------------------------------
+
+        util_score = utilization_score(
+            job,
+            node
+        )
 
         aees_score = (
 
@@ -431,7 +439,7 @@ class AdaptiveScheduler:
 
             0.18 * load_balance_score +
 
-            0.12 * utilization_score +
+            0.12 * util_score +
 
             0.18 * runtime_score +
 
@@ -447,7 +455,7 @@ class AdaptiveScheduler:
 
             "load_balance_score": load_balance_score,
 
-            "utilization_score": utilization_score,
+            "utilization_score": util_score,
 
             "runtime_score": runtime_score,
 

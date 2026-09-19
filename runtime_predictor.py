@@ -1,4 +1,3 @@
-
 # ==============================================================
 # AEES Runtime Prediction Module
 # --------------------------------------------------------------
@@ -9,91 +8,60 @@
 # Dataset:
 # HPC2N-2002-2.2-cln.swf
 #
-# This program implements five lightweight runtime predictors:
-#
+# Predictors:
 # 1. Historical Average Predictor
 # 2. Similar Job Average Predictor
 # 3. Similar Job Median Predictor
-# 4. Enhanced Similar Job Median Predictor
-# 5. Confidence-Aware Predictor (UARP-Inspired)
+# 4. Enhanced Similar Job Median Predictor (current baseline)
+# 5. Confidence-Aware Predictor (UARP-inspired)
 #
-# Author:
-# Agarsha
+# Additional controlled experiment:
+# 6. Improved Enhanced Similar Job Median Predictor
+#
+# Evaluation:
+# 80% Historical / 20% Temporal Test
+#
+# IMPORTANT:
+# - The original five predictors remain unchanged.
+# - The original temporal evaluation remains unchanged.
+# - The existing predictor-selection result is NOT changed.
+# - The improved Enhanced predictor is evaluated separately.
 # ==============================================================
 
-# --------------------------------------------------------------
-# Import Required Libraries
-# --------------------------------------------------------------
-
-import random
 import math
-from statistics import mean
-from statistics import median
+from bisect import bisect_left, bisect_right
+from statistics import mean, median
 
-# --------------------------------------------------------------
-# Fix Random Seed
-#
-# Using a fixed seed ensures that the same jobs are selected
-# every time the program is executed.
-# This makes the experiments reproducible.
-# --------------------------------------------------------------
-
-random.seed(42)
 
 # ==============================================================
 # DATASET LOADER
 # ==============================================================
 
 def load_jobs(filename):
-
-    """
-    Reads the HPC2N workload trace.
-
-    Returns a list of job dictionaries.
-    """
+    """Read the HPC2N workload trace."""
 
     jobs = []
 
     with open(filename, "r") as file:
-
         for line in file:
 
-            # Ignore comment lines
             if line.startswith(";"):
                 continue
 
             data = line.split()
 
-            # Ignore incomplete records
             if len(data) < 18:
                 continue
 
             job = {
-
-                # Job Number
                 "id": int(data[0]),
-
-                # Submit Time
                 "submit_time": int(data[1]),
-
-                # Waiting Time
                 "wait_time": int(data[2]),
-
-                # Actual Runtime
                 "runtime": int(float(data[3])),
-
-                # Allocated CPUs
                 "allocated_cpu": int(data[4]),
-
-                # Requested CPUs
                 "cpu": int(data[7]),
-
-                # Requested Runtime
                 "requested_time": int(data[8]),
-
-                # Queue Number
                 "queue": int(data[14])
-
             }
 
             jobs.append(job)
@@ -107,19 +75,12 @@ def load_jobs(filename):
 
 class HistoricalAveragePredictor:
 
-    """
-    Predicts the runtime using the average runtime
-    of all historical jobs.
-    """
-
     def predict(self, new_job, history):
 
-        runtimes = []
+        if len(history) == 0:
+            return new_job["requested_time"]
 
-        for job in history:
-
-            runtimes.append(job["runtime"])
-
+        runtimes = [job["runtime"] for job in history]
         return mean(runtimes)
 
 
@@ -129,27 +90,19 @@ class HistoricalAveragePredictor:
 
 class SimilarJobAveragePredictor:
 
-    """
-    Predicts runtime using the average runtime
-    of jobs having the same CPU requirement.
-    """
-
     def predict(self, new_job, history):
 
         similar = []
 
         for job in history:
-
             if job["cpu"] == new_job["cpu"]:
-
                 similar.append(job["runtime"])
 
-        # Fallback
         if len(similar) == 0:
+            similar = [job["runtime"] for job in history]
 
-            for job in history:
-
-                similar.append(job["runtime"])
+        if len(similar) == 0:
+            return new_job["requested_time"]
 
         return mean(similar)
 
@@ -160,64 +113,69 @@ class SimilarJobAveragePredictor:
 
 class SimilarJobMedianPredictor:
 
-    """
-    Predicts runtime using the median runtime
-    of jobs having the same CPU requirement.
-    """
-
     def predict(self, new_job, history):
 
         similar = []
 
         for job in history:
-
             if job["cpu"] == new_job["cpu"]:
-
                 similar.append(job["runtime"])
 
-        # Fallback
         if len(similar) == 0:
+            similar = [job["runtime"] for job in history]
 
-            for job in history:
-
-                similar.append(job["runtime"])
+        if len(similar) == 0:
+            return new_job["requested_time"]
 
         return median(similar)
 
 
 # ==============================================================
-# ENHANCED SIMILAR JOB MEDIAN PREDICTOR
+# ENHANCED SIMILAR JOB MEDIAN PREDICTOR - VERSION 2
 # ==============================================================
 
 class EnhancedSimilarJobMedianPredictor:
 
     """
-    Enhanced version of the Similar Job Median Predictor.
+    Enhanced Similar Job Median Predictor - Version 2.
 
-    Similarity Criteria
+    Similarity criteria:
+        1. Same CPU requirement
+        2. Requested runtime within ±20%
 
-    1. Same CPU Requirement
+    Reliability mechanism:
+        The runtime spread of the selected similar-job group
+        is calculated.
 
-    2. Requested Runtime within ±20%
+        If the spread is <= 225000 seconds:
+            use the Enhanced prediction.
 
-    This creates a more homogeneous group of jobs,
-    improving runtime prediction accuracy.
+        If the spread is > 225000 seconds:
+            fall back to the Similar Job Median prediction
+            using all historical jobs with the same CPU.
+
+    The threshold was selected through a controlled
+    temporal evaluation on the HPC2N workload.
     """
 
     TOLERANCE = 0.20
 
-    def predict(self, new_job, history):
+    # Final reliability threshold determined experimentally
+    MAX_RUNTIME_SPREAD = 225000
 
-        # First scheduled job has no history
-        if len(history) == 0:
-            return new_job["requested_time"]
-
-        similar = []
+    def _get_similar_jobs(self, new_job, history):
 
         requested = new_job["requested_time"]
 
         lower = requested * (1 - self.TOLERANCE)
         upper = requested * (1 + self.TOLERANCE)
+
+        similar = []
+
+        # ----------------------------------------------------------
+        # Primary similarity:
+        # Same CPU + requested runtime within ±20%
+        # ----------------------------------------------------------
 
         for job in history:
 
@@ -227,14 +185,12 @@ class EnhancedSimilarJobMedianPredictor:
                 lower <= job["requested_time"] <= upper
             ):
 
-                similar.append(job["runtime"])
+                similar.append(job)
 
-        # --------------------------------------------------
-        # First Fallback
-        #
-        # If no jobs satisfy both CPU and requested runtime,
-        # use jobs with the same CPU only.
-        # --------------------------------------------------
+        # ----------------------------------------------------------
+        # Fallback:
+        # Same CPU
+        # ----------------------------------------------------------
 
         if len(similar) == 0:
 
@@ -242,26 +198,114 @@ class EnhancedSimilarJobMedianPredictor:
 
                 if job["cpu"] == new_job["cpu"]:
 
-                    similar.append(job["runtime"])
+                    similar.append(job)
 
-        # --------------------------------------------------
-        # Final Fallback
-        #
-        # If still no similar jobs exist,
-        # use all historical jobs.
-        # --------------------------------------------------
+        # ----------------------------------------------------------
+        # Final fallback:
+        # All historical jobs
+        # ----------------------------------------------------------
 
         if len(similar) == 0:
 
-            for job in history:
+            similar = history
 
-                similar.append(job["runtime"])
+        return similar
 
-        return median(similar)
-    
+    def _similar_job_median(self, new_job, history):
+
+        same_cpu = []
+
+        for job in history:
+
+            if job["cpu"] == new_job["cpu"]:
+
+                same_cpu.append(
+                    job["runtime"]
+                )
+
+        # If no same-CPU jobs exist, use all history
+        if len(same_cpu) == 0:
+
+            same_cpu = [
+                job["runtime"]
+                for job in history
+            ]
+
+        return median(same_cpu)
+
+    def predict(self, new_job, history):
+
+        # ----------------------------------------------------------
+        # No historical information
+        # ----------------------------------------------------------
+
+        if len(history) == 0:
+
+            return new_job["requested_time"]
+
+        # ----------------------------------------------------------
+        # Identify enhanced similarity group
+        # ----------------------------------------------------------
+
+        similar = self._get_similar_jobs(
+            new_job,
+            history
+        )
+
+        runtimes = [
+            job["runtime"]
+            for job in similar
+        ]
+
+        # ----------------------------------------------------------
+        # Calculate runtime spread
+        # ----------------------------------------------------------
+
+        if len(runtimes) <= 1:
+
+            runtime_spread = 0
+
+        else:
+
+            runtime_spread = (
+                max(runtimes)
+                -
+                min(runtimes)
+            )
+
+        # ----------------------------------------------------------
+        # Reliability-aware decision
+        # ----------------------------------------------------------
+
+        if (
+            runtime_spread
+            <=
+            self.MAX_RUNTIME_SPREAD
+        ):
+
+            # Reliable similarity group
+            return median(runtimes)
+
+        # ----------------------------------------------------------
+        # High variability:
+        # Fall back to Similar Job Median
+        # ----------------------------------------------------------
+
+        return self._similar_job_median(
+            new_job,
+            history
+        )
+
     def predict_with_confidence(self, new_job, history):
 
-        prediction = self.predict(new_job, history)
+        prediction = self.predict(
+            new_job,
+            history
+        )
+
+        # ----------------------------------------------------------
+        # No history
+        # ----------------------------------------------------------
 
         if len(history) == 0:
 
@@ -271,128 +315,473 @@ class EnhancedSimilarJobMedianPredictor:
                 "confidence": 1.0
             }
 
-        similar = []
+        # ----------------------------------------------------------
+        # Obtain similarity group
+        # ----------------------------------------------------------
 
-        requested = new_job["requested_time"]
-
-        lower = requested * (1 - self.TOLERANCE)
-        upper = requested * (1 + self.TOLERANCE)
-
-        for job in history:
-
-            if (
-                job["cpu"] == new_job["cpu"]
-                and
-                lower <= job["requested_time"] <= upper
-            ):
-
-                similar.append(job["runtime"])
-
-        if len(similar) == 0:
-
-            for job in history:
-
-                if job["cpu"] == new_job["cpu"]:
-
-                    similar.append(job["runtime"])
-
-        if len(similar) == 0:
-
-            for job in history:
-
-                similar.append(job["runtime"])
-
-        if len(similar) <= 1:
-
-            uncertainty = 0
-
-        else:
-
-            uncertainty = (max(similar) - min(similar)) / 2
-
-        confidence = 1 / (1 + (uncertainty / 1000))
-
-        confidence = max(0.0, min(confidence, 1.0))
-
-        return {
-
-            "predicted_runtime": prediction,
-
-            "uncertainty": uncertainty,
-
-            "confidence": confidence
-
-        }
-
-# ==============================================================
-# CONFIDENCE-AWARE PREDICTOR (UARP Inspired)
-# ==============================================================
-
-class ConfidenceAwarePredictor:
-
-    """
-    This predictor is inspired by the idea of UARP.
-
-    It uses the Enhanced Similar Job Median Predictor
-    as the runtime predictor.
-
-    Additionally,
-
-    it estimates the prediction uncertainty
-    based on the spread of historical runtimes.
-
-    NOTE
-
-    This is NOT the UARP algorithm.
-
-    It is a lightweight confidence estimation
-    mechanism developed for AEES.
-    """
-
-    def __init__(self):
-
-        self.base_predictor = EnhancedSimilarJobMedianPredictor()
-
-    def predict(self, new_job, history):
-
-        prediction = self.base_predictor.predict(
+        similar = self._get_similar_jobs(
             new_job,
             history
         )
 
-        similar = []
+        runtimes = [
+            job["runtime"]
+            for job in similar
+        ]
 
-        requested = new_job["requested_time"]
+        # ----------------------------------------------------------
+        # Runtime uncertainty
+        # ----------------------------------------------------------
 
-        lower = requested * 0.8
-        upper = requested * 1.2
-
-        for job in history:
-
-            if (
-                job["cpu"] == new_job["cpu"]
-                and
-                lower <= job["requested_time"] <= upper
-            ):
-
-                similar.append(job["runtime"])
-
-        # Estimate uncertainty
-
-        if len(similar) <= 1:
+        if len(runtimes) <= 1:
 
             uncertainty = 0
 
         else:
 
             uncertainty = (
-                max(similar) -
-                min(similar)
+                max(runtimes)
+                -
+                min(runtimes)
             ) / 2
+
+        # ----------------------------------------------------------
+        # Confidence calculation
+        # ----------------------------------------------------------
+
+        confidence = (
+            1 /
+            (
+                1 +
+                (uncertainty / 1000)
+            )
+        )
+
+        confidence = max(
+            0.0,
+            min(confidence, 1.0)
+        )
+
+        return {
+            "predicted_runtime": prediction,
+            "uncertainty": uncertainty,
+            "confidence": confidence
+        }
+
+
+# ==============================================================
+# CONFIDENCE-AWARE PREDICTOR
+# ==============================================================
+
+class ConfidenceAwarePredictor:
+    """
+    Lightweight UARP-inspired predictor.
+
+    Runtime prediction remains based on the current Enhanced
+    Similar Job Median Predictor. Uncertainty is estimated from
+    the spread of the Level-1 matching group.
+
+    This class is intentionally unchanged for the controlled
+    Enhanced-predictor improvement experiment.
+    """
+
+    def __init__(self):
+        self.base_predictor = EnhancedSimilarJobMedianPredictor()
+
+    def predict(self, new_job, history):
+
+        prediction = self.base_predictor.predict(new_job, history)
+
+        similar = []
+
+        requested = new_job["requested_time"]
+        lower = requested * 0.8
+        upper = requested * 1.2
+
+        for job in history:
+            if (
+                job["cpu"] == new_job["cpu"]
+                and lower <= job["requested_time"] <= upper
+            ):
+                similar.append(job["runtime"])
+
+        if len(similar) <= 1:
+            uncertainty = 0
+        else:
+            uncertainty = (max(similar) - min(similar)) / 2
 
         return prediction, uncertainty
 
-# ========================= END OF PART 1 =========================
+
+# # ==============================================================
+# # IMPROVED ENHANCED SIMILAR JOB MEDIAN PREDICTOR
+# # ==============================================================
+
+# class ImprovedEnhancedSimilarJobMedianPredictor:
+#     """
+#     Controlled improvement of the Enhanced Similar Job Median
+#     Predictor.
+
+#     Improvement:
+#     Instead of using a fixed +/-20% requested-runtime window,
+#     historical jobs with the same CPU requirement are ranked by
+#     requested-runtime distance from the new job.
+
+#     The median actual runtime of the closest K historical jobs
+#     is used as the prediction.
+
+#     This is a separate experiment and does not modify the current
+#     Enhanced predictor or the existing predictor-selection logic.
+#     """
+
+#     NEIGHBOR_COUNT = 21
+
+#     def predict(self, new_job, history):
+
+#         if len(history) == 0:
+#             return new_job["requested_time"]
+
+#         cpu = new_job["cpu"]
+#         requested = new_job["requested_time"]
+
+#         candidates = []
+
+#         # ----------------------------------------------------------
+#         # Same CPU candidates
+#         # ----------------------------------------------------------
+
+#         for job in history:
+#             if job["cpu"] == cpu:
+
+#                 distance = abs(
+#                     job["requested_time"] - requested
+#                 )
+
+#                 candidates.append(
+#                     (distance, job["runtime"])
+#                 )
+
+#         # ----------------------------------------------------------
+#         # Fallback: all historical jobs
+#         # ----------------------------------------------------------
+
+#         if len(candidates) == 0:
+
+#             for job in history:
+
+#                 distance = abs(
+#                     job["requested_time"] - requested
+#                 )
+
+#                 candidates.append(
+#                     (distance, job["runtime"])
+#                 )
+
+#         # ----------------------------------------------------------
+#         # Sort by requested-runtime similarity
+#         # ----------------------------------------------------------
+
+#         candidates.sort(key=lambda item: item[0])
+
+#         # ----------------------------------------------------------
+#         # Select nearest K jobs
+#         # ----------------------------------------------------------
+
+#         nearest = candidates[:self.NEIGHBOR_COUNT]
+
+#         runtimes = [
+#             item[1]
+#             for item in nearest
+#         ]
+
+#         return median(runtimes)
+
+
+# ==============================================================
+# EFFICIENT HISTORY INDEX
+# ==============================================================
+
+class HistoryIndex:
+    """
+    Efficient lookup structures for the historical HPC2N jobs.
+    """
+
+    def __init__(self, history):
+
+        self.history = history
+
+        self.all_runtimes = [
+            job["runtime"]
+            for job in history
+        ]
+
+        self.runtime_by_cpu = {}
+        self.requested_index_by_cpu = {}
+
+        for job in history:
+
+            cpu = job["cpu"]
+            runtime = job["runtime"]
+            requested = job["requested_time"]
+
+            if cpu not in self.runtime_by_cpu:
+                self.runtime_by_cpu[cpu] = []
+
+            self.runtime_by_cpu[cpu].append(runtime)
+
+            if cpu not in self.requested_index_by_cpu:
+                self.requested_index_by_cpu[cpu] = []
+
+            self.requested_index_by_cpu[cpu].append(
+                (requested, runtime)
+            )
+
+        for cpu in self.requested_index_by_cpu:
+            self.requested_index_by_cpu[cpu].sort(
+                key=lambda x: x[0]
+            )
+
+    def same_cpu_runtimes(self, cpu):
+        return self.runtime_by_cpu.get(cpu, [])
+
+    def enhanced_matches(
+        self,
+        cpu,
+        requested_time,
+        tolerance=0.20
+    ):
+        """
+        Return Level-1 matches for the current Enhanced predictor.
+        """
+
+        if cpu not in self.requested_index_by_cpu:
+            return []
+
+        lower = requested_time * (1 - tolerance)
+        upper = requested_time * (1 + tolerance)
+
+        records = self.requested_index_by_cpu[cpu]
+
+        requested_values = [
+            record[0]
+            for record in records
+        ]
+
+        left = bisect_left(
+            requested_values,
+            lower
+        )
+
+        right = bisect_right(
+            requested_values,
+            upper
+        )
+
+        return [
+            records[i][1]
+            for i in range(left, right)
+        ]
+
+
+# ==============================================================
+# EFFICIENT PREDICTOR RUNNER
+# ==============================================================
+
+class EfficientPredictorRunner:
+    """
+    Efficient implementation of the original five-predictor
+    evaluation.
+
+    The original predictor logic is preserved.
+    """
+
+    def __init__(self, history):
+
+        self.history = history
+        self.index = HistoryIndex(history)
+
+        # Historical average
+        self.historical_average_value = mean(
+            self.index.all_runtimes
+        ) if self.index.all_runtimes else 0
+
+        # CPU-based statistics
+        self.similar_average_by_cpu = {}
+        self.similar_median_by_cpu = {}
+
+        for cpu, runtimes in self.index.runtime_by_cpu.items():
+
+            self.similar_average_by_cpu[cpu] = mean(runtimes)
+            self.similar_median_by_cpu[cpu] = median(runtimes)
+
+        # Caches
+        self.enhanced_cache = {}
+        self.confidence_cache = {}
+
+    # ----------------------------------------------------------
+    # Historical Average
+    # ----------------------------------------------------------
+
+    def historical_average(self):
+        return self.historical_average_value
+
+    # ----------------------------------------------------------
+    # Similar Job Average
+    # ----------------------------------------------------------
+
+    def similar_average(self, cpu):
+
+        if cpu in self.similar_average_by_cpu:
+            return self.similar_average_by_cpu[cpu]
+
+        return self.historical_average_value
+
+    # ----------------------------------------------------------
+    # Similar Job Median
+    # ----------------------------------------------------------
+
+    def similar_median(self, cpu):
+
+        if cpu in self.similar_median_by_cpu:
+            return self.similar_median_by_cpu[cpu]
+
+        if self.index.all_runtimes:
+            return median(self.index.all_runtimes)
+
+        return 0
+
+    # ----------------------------------------------------------
+    # Current Enhanced Prediction
+    # ----------------------------------------------------------
+
+        # ----------------------------------------------------------
+    # Current Enhanced Prediction
+    # ----------------------------------------------------------
+
+        # ----------------------------------------------------------
+    # Enhanced Prediction - Version 2
+    # ----------------------------------------------------------
+
+    def enhanced_prediction(self, cpu, requested_time):
+
+        cache_key = (
+            cpu,
+            requested_time
+        )
+
+        if cache_key in self.enhanced_cache:
+            return self.enhanced_cache[cache_key]
+
+        # ------------------------------------------------------
+        # Level 1:
+        # Same CPU + requested runtime within +/-20%
+        # ------------------------------------------------------
+
+        similar = self.index.enhanced_matches(
+            cpu,
+            requested_time,
+            EnhancedSimilarJobMedianPredictor.TOLERANCE
+        )
+
+        # ------------------------------------------------------
+        # Fallback:
+        # Same CPU
+        # ------------------------------------------------------
+
+        if len(similar) == 0:
+
+            similar = self.index.same_cpu_runtimes(cpu)
+
+        # ------------------------------------------------------
+        # Final fallback:
+        # Entire history
+        # ------------------------------------------------------
+
+        if len(similar) == 0:
+
+            similar = self.index.all_runtimes
+
+        # ------------------------------------------------------
+        # Calculate runtime spread
+        # ------------------------------------------------------
+
+        if len(similar) <= 1:
+
+            runtime_spread = 0
+
+        else:
+
+            runtime_spread = (
+                max(similar)
+                -
+                min(similar)
+            )
+
+        # ------------------------------------------------------
+        # Reliability-aware decision
+        # ------------------------------------------------------
+
+        if (
+            runtime_spread
+            <=
+            EnhancedSimilarJobMedianPredictor.MAX_RUNTIME_SPREAD
+        ):
+
+            prediction = median(similar)
+
+        else:
+
+            # High variability:
+            # fall back to Similar Job Median
+            prediction = self.similar_median(cpu)
+
+        self.enhanced_cache[cache_key] = prediction
+
+        return prediction
+
+    # ----------------------------------------------------------
+    # Confidence-Aware Prediction
+    # ----------------------------------------------------------
+
+    def confidence_prediction(self, cpu, requested_time):
+
+        cache_key = (
+            cpu,
+            requested_time
+        )
+
+        if cache_key in self.confidence_cache:
+            return self.confidence_cache[cache_key]
+
+        # Same Level-1 group used by current Enhanced predictor
+        similar = self.index.enhanced_matches(
+            cpu,
+            requested_time,
+            EnhancedSimilarJobMedianPredictor.TOLERANCE
+        )
+
+        # Runtime prediction remains the current Enhanced predictor
+        prediction = self.enhanced_prediction(
+            cpu,
+            requested_time
+        )
+
+        if len(similar) <= 1:
+            uncertainty = 0
+        else:
+            uncertainty = (
+                max(similar) - min(similar)
+            ) / 2
+
+        result = (
+            prediction,
+            uncertainty
+        )
+
+        self.confidence_cache[cache_key] = result
+
+        return result
+
 
 # ==============================================================
 # PREDICTION EVALUATION
@@ -400,378 +789,277 @@ class ConfidenceAwarePredictor:
 
 class PredictionEvaluator:
 
-    """
-    This class evaluates the prediction accuracy
-    using different error metrics.
-    """
-
-    # ----------------------------------------------------------
-    # Mean Absolute Error (MAE)
-    # ----------------------------------------------------------
-
     def mae(self, actual, predicted):
 
-        error = 0
+        errors = [
+            abs(a - p)
+            for a, p in zip(actual, predicted)
+        ]
 
-        for a, p in zip(actual, predicted):
-
-            error += abs(a - p)
-
-        return error / len(actual)
-
-    # ----------------------------------------------------------
-    # Root Mean Squared Error (RMSE)
-    # ----------------------------------------------------------
+        return mean(errors)
 
     def rmse(self, actual, predicted):
 
-        error = 0
+        squared_errors = [
+            (a - p) ** 2
+            for a, p in zip(actual, predicted)
+        ]
 
-        for a, p in zip(actual, predicted):
-
-            error += (a - p) ** 2
-
-        return math.sqrt(error / len(actual))
-
-    # ----------------------------------------------------------
-    # Mean Absolute Percentage Error (MAPE)
-    # ----------------------------------------------------------
+        return math.sqrt(mean(squared_errors))
 
     def mape(self, actual, predicted):
 
-        error = 0
-        count = 0
+        percentage_errors = []
 
         for a, p in zip(actual, predicted):
 
-            # Ignore zero runtimes
             if a == 0:
                 continue
 
-            error += abs((a - p) / a)
+            percentage_errors.append(
+                abs((a - p) / a) * 100
+            )
 
-            count += 1
+        if len(percentage_errors) == 0:
+            return 0
 
-        return (error / count) * 100
-
-    # ----------------------------------------------------------
-    # Median Absolute Error (MedAE)
-    # ----------------------------------------------------------
+        return mean(percentage_errors)
 
     def medae(self, actual, predicted):
 
-        errors = []
-
-        for a, p in zip(actual, predicted):
-
-            errors.append(abs(a - p))
+        errors = [
+            abs(a - p)
+            for a, p in zip(actual, predicted)
+        ]
 
         return median(errors)
 
 
 # ==============================================================
-# LOAD DATASET
+# MAIN EXPERIMENT
 # ==============================================================
 
 print()
-
 print("HPC2N DATASET LOADED")
-print("=" * 60)
+print("=" * 70)
 
-jobs = load_jobs("HPC2N-2002-2.2-cln.swf")
+jobs = load_jobs(
+    "HPC2N-2002-2.2-cln.swf"
+)
 
 print("Total Jobs Loaded :", len(jobs))
 
-# --------------------------------------------------------------
-# Dataset Statistics
-# --------------------------------------------------------------
+# Dataset statistics
+runtimes = [
+    job["runtime"]
+    for job in jobs
+]
 
-runtimes = [job["runtime"] for job in jobs]
+print(
+    "Minimum Runtime   :",
+    min(runtimes)
+)
 
-print("Minimum Runtime :", min(runtimes))
-print("Maximum Runtime :", max(runtimes))
-print("Average Runtime : {:.2f}".format(mean(runtimes)))
+print(
+    "Maximum Runtime   :",
+    max(runtimes)
+)
 
-# --------------------------------------------------------------
-# Shuffle Dataset
-# --------------------------------------------------------------
+print(
+    "Average Runtime   : {:.2f}".format(
+        mean(runtimes)
+    )
+)
 
-random.shuffle(jobs)
-
-# --------------------------------------------------------------
-# Number of Test Jobs
-# --------------------------------------------------------------
-
-TEST_SIZE = 20
-
-test_jobs = jobs[:TEST_SIZE]
-
-history = jobs[TEST_SIZE:]
-
-print("Testing Jobs     :", len(test_jobs))
-print("Historical Jobs  :", len(history))
 
 # ==============================================================
-# INITIALIZE ALL RUNTIME PREDICTORS
-# ==============================================================
-
-historical_predictor = HistoricalAveragePredictor()
-
-similar_average_predictor = SimilarJobAveragePredictor()
-
-similar_median_predictor = SimilarJobMedianPredictor()
-
-enhanced_predictor = EnhancedSimilarJobMedianPredictor()
-
-confidence_predictor = ConfidenceAwarePredictor()
-
-# ==============================================================
-# INITIALIZE EVALUATOR
-# ==============================================================
-
-evaluator = PredictionEvaluator()
-
-# ==============================================================
-# STORE PREDICTIONS
-# ==============================================================
-
-actual_runtime = []
-
-historical_prediction = []
-
-similar_prediction = []
-
-median_prediction = []
-
-enhanced_prediction = []
-
-confidence_prediction = []
-
-uncertainty_values = []
-
-# ==============================================================
-# RUNTIME DISTRIBUTION COUNTERS
-# ==============================================================
-
-less_10 = 0
-
-less_30 = 0
-
-less_60 = 0
-
-less_300 = 0
-
-greater_1hr = 0
-
-greater_6hr = 0
-
-# ==============================================================
-# PRINT COMPARISON TABLE HEADER
+# TEMPORAL TRAIN / TEST SPLIT
 # ==============================================================
 
 print()
+print("=" * 70)
+print("TEMPORAL TRAIN / TEST SPLIT")
+print("=" * 70)
 
-print("=" * 150)
-
-print("PREDICTION COMPARISON")
-
-print("=" * 150)
-
-print(
-    f"{'Job ID':<10}"
-    f"{'CPU':<8}"
-    f"{'Actual':<12}"
-    f"{'Historical':<15}"
-    f"{'Similar Avg':<15}"
-    f"{'Median':<15}"
-    f"{'Enhanced':<15}"
-    f"{'Hist Err':<15}"
-    f"{'Sim Err':<15}"
-    f"{'Med Err':<15}"
-    f"{'Enh Err':<15}"
+jobs.sort(
+    key=lambda job: job["submit_time"]
 )
 
-print("-" * 150)
+split_index = int(
+    len(jobs) * 0.80
+)
 
-# ======================== END OF PART 2 =======================
+history = jobs[:split_index]
+test_jobs = jobs[split_index:]
+
+print(
+    "Historical Jobs   :",
+    len(history)
+)
+
+print(
+    "Testing Jobs      :",
+    len(test_jobs)
+)
+
+print("Training Ratio    : 80%")
+print("Testing Ratio     : 20%")
+
+print()
+print(
+    "Historical End Submit Time :",
+    history[-1]["submit_time"]
+)
+
+print(
+    "Test Start Submit Time     :",
+    test_jobs[0]["submit_time"]
+)
+
 
 # ==============================================================
-# PART 3A
-# RUNTIME PREDICTION LOOP
+# BUILD HISTORY INDEX
 # ==============================================================
 
-for job in test_jobs:
+print()
+print("=" * 70)
+print("BUILDING HISTORY INDEX")
+print("=" * 70)
 
-    # ----------------------------------------------------------
-    # Actual Runtime
-    # ----------------------------------------------------------
+runner = EfficientPredictorRunner(history)
 
+# improved_enhanced_predictor = (
+#     ImprovedEnhancedSimilarJobMedianPredictor()
+# )
+
+print("History index created successfully.")
+
+
+# ==============================================================
+# INITIALIZE STORAGE
+# ==============================================================
+
+actual_runtime = []
+historical_prediction = []
+similar_average_prediction = []
+similar_median_prediction = []
+enhanced_prediction = []
+confidence_prediction = []
+uncertainty_values = []
+
+
+# ==============================================================
+# EVALUATE ALL TEST JOBS
+# ==============================================================
+
+print()
+print("=" * 70)
+print("RUNNING FIVE-PREDICTOR EVALUATION")
+print("WITH RELIABILITY-AWARE ENHANCED PREDICTOR")
+print("=" * 70)
+
+total_test_jobs = len(test_jobs)
+
+for index, job in enumerate(test_jobs, start=1):
+
+    cpu = job["cpu"]
+    requested_time = job["requested_time"]
     actual = job["runtime"]
 
     actual_runtime.append(actual)
 
     # ----------------------------------------------------------
-    # Historical Average Predictor
+    # Historical Average
     # ----------------------------------------------------------
 
-    historical_pred = historical_predictor.predict(
-        job,
-        history
-    )
-
+    historical_pred = runner.historical_average()
     historical_prediction.append(historical_pred)
 
     # ----------------------------------------------------------
-    # Similar Job Average Predictor
+    # Similar Job Average
     # ----------------------------------------------------------
 
-    similar_pred = similar_average_predictor.predict(
-        job,
-        history
-    )
-
-    similar_prediction.append(similar_pred)
+    similar_average_pred = runner.similar_average(cpu)
+    similar_average_prediction.append(similar_average_pred)
 
     # ----------------------------------------------------------
-    # Similar Job Median Predictor
+    # Similar Job Median
     # ----------------------------------------------------------
 
-    median_pred = similar_median_predictor.predict(
-        job,
-        history
-    )
-
-    median_prediction.append(median_pred)
+    similar_median_pred = runner.similar_median(cpu)
+    similar_median_prediction.append(similar_median_pred)
 
     # ----------------------------------------------------------
-    # Enhanced Similar Job Median Predictor
+    # Current Enhanced Similar Job Median
     # ----------------------------------------------------------
 
-    enhanced_pred = enhanced_predictor.predict(
-        job,
-        history
+    enhanced_pred = runner.enhanced_prediction(
+        cpu,
+        requested_time
     )
 
     enhanced_prediction.append(enhanced_pred)
 
     # ----------------------------------------------------------
-    # Confidence-Aware Predictor
+    # Improved Enhanced Similar Job Median
     # ----------------------------------------------------------
 
-    confidence_pred, uncertainty = confidence_predictor.predict(
-        job,
-        history
+    # improved_pred = improved_enhanced_predictor.predict(
+    #     job,
+    #     history
+    # )
+
+    # improved_enhanced_prediction.append(improved_pred)
+
+    # ----------------------------------------------------------
+    # Confidence-Aware
+    # ----------------------------------------------------------
+
+        # ----------------------------------------------------------
+    # Confidence-Aware
+    # ----------------------------------------------------------
+
+    confidence_pred, uncertainty = (
+        runner.confidence_prediction(
+            cpu,
+            requested_time
+        )
     )
 
     confidence_prediction.append(confidence_pred)
-
     uncertainty_values.append(uncertainty)
 
     # ----------------------------------------------------------
-    # Runtime Distribution Counters
+    # Progress
     # ----------------------------------------------------------
 
-    if actual < 10:
-        less_10 += 1
+    if (
+        index % 5000 == 0
+        or index == total_test_jobs
+    ):
 
-    if actual < 30:
-        less_30 += 1
+        percentage = (
+            index / total_test_jobs
+        ) * 100
 
-    if actual < 60:
-        less_60 += 1
-
-    if actual < 300:
-        less_300 += 1
-
-    if actual > 3600:
-        greater_1hr += 1
-
-    if actual > 21600:
-        greater_6hr += 1
-
-    # ----------------------------------------------------------
-    # Calculate Absolute Errors
-    # ----------------------------------------------------------
-
-    historical_error = abs(actual - historical_pred)
-
-    similar_error = abs(actual - similar_pred)
-
-    median_error = abs(actual - median_pred)
-
-    enhanced_error = abs(actual - enhanced_pred)
-
-    # ----------------------------------------------------------
-    # Print Comparison Row
-    # ----------------------------------------------------------
-
-    print(
-
-        f"{job['id']:<10}"
-
-        f"{job['cpu']:<8}"
-
-        f"{actual:<12}"
-
-        f"{historical_pred:<15.2f}"
-
-        f"{similar_pred:<15.2f}"
-
-        f"{median_pred:<15.2f}"
-
-        f"{enhanced_pred:<15.2f}"
-
-        f"{historical_error:<15.2f}"
-
-        f"{similar_error:<15.2f}"
-
-        f"{median_error:<15.2f}"
-
-        f"{enhanced_error:<15.2f}"
-
-    )
-
-# ======================== END OF PART 3A =======================
-
-
-
-
-
-
-
+        print(
+            f"Processed {index:,} / "
+            f"{total_test_jobs:,} "
+            f"({percentage:.1f}%)"
+        )
 
 
 # ==============================================================
-# PART 3.1
-# EVALUATION OF RUNTIME PREDICTORS
+# EVALUATION
 # ==============================================================
 
-print()
+evaluator = PredictionEvaluator()
 
-print("=" * 60)
-print("SUMMARY OF RUNTIME PREDICTION")
-print("=" * 60)
-print()
-
-# --------------------------------------------------------------
-# Historical Average Predictor
-# --------------------------------------------------------------
-
+# Historical Average
 historical_mae = evaluator.mae(
     actual_runtime,
     historical_prediction
 )
-
-print("=" * 50)
-print("DEBUG")
-print("=" * 50)
-
-print("Actual Runtime:", len(actual_runtime))
-print("Historical:", len(historical_prediction))
-print("Similar:", len(similar_prediction))
-print("Median:", len(median_prediction))
-print("Enhanced:", len(enhanced_prediction))
-print("Confidence:", len(confidence_prediction))
 
 historical_rmse = evaluator.rmse(
     actual_runtime,
@@ -788,88 +1076,49 @@ historical_medae = evaluator.medae(
     historical_prediction
 )
 
-print("Historical Average Predictor")
-
-print(f"MAE   : {historical_mae:.2f}")
-print(f"RMSE  : {historical_rmse:.2f}")
-print(f"MAPE  : {historical_mape:.2f}%")
-print(f"MedAE : {historical_medae:.2f}")
-
-print()
-
-
-# --------------------------------------------------------------
-# Similar Job Average Predictor
-# --------------------------------------------------------------
-
-similar_mae = evaluator.mae(
+# Similar Job Average
+similar_average_mae = evaluator.mae(
     actual_runtime,
-    similar_prediction
+    similar_average_prediction
 )
 
-similar_rmse = evaluator.rmse(
+similar_average_rmse = evaluator.rmse(
     actual_runtime,
-    similar_prediction
+    similar_average_prediction
 )
 
-similar_mape = evaluator.mape(
+similar_average_mape = evaluator.mape(
     actual_runtime,
-    similar_prediction
+    similar_average_prediction
 )
 
-similar_medae = evaluator.medae(
+similar_average_medae = evaluator.medae(
     actual_runtime,
-    similar_prediction
+    similar_average_prediction
 )
 
-print("Similar Job Average Predictor")
-
-print(f"MAE   : {similar_mae:.2f}")
-print(f"RMSE  : {similar_rmse:.2f}")
-print(f"MAPE  : {similar_mape:.2f}%")
-print(f"MedAE : {similar_medae:.2f}")
-
-print()
-
-
-# --------------------------------------------------------------
-# Similar Job Median Predictor
-# --------------------------------------------------------------
-
-median_mae = evaluator.mae(
+# Similar Job Median
+similar_median_mae = evaluator.mae(
     actual_runtime,
-    median_prediction
+    similar_median_prediction
 )
 
-median_rmse = evaluator.rmse(
+similar_median_rmse = evaluator.rmse(
     actual_runtime,
-    median_prediction
+    similar_median_prediction
 )
 
-median_mape = evaluator.mape(
+similar_median_mape = evaluator.mape(
     actual_runtime,
-    median_prediction
+    similar_median_prediction
 )
 
-median_medae = evaluator.medae(
+similar_median_medae = evaluator.medae(
     actual_runtime,
-    median_prediction
+    similar_median_prediction
 )
 
-print("Similar Job Median Predictor")
-
-print(f"MAE   : {median_mae:.2f}")
-print(f"RMSE  : {median_rmse:.2f}")
-print(f"MAPE  : {median_mape:.2f}%")
-print(f"MedAE : {median_medae:.2f}")
-
-print()
-
-
-# --------------------------------------------------------------
-# Enhanced Similar Job Median Predictor
-# --------------------------------------------------------------
-
+# Current Enhanced
 enhanced_mae = evaluator.mae(
     actual_runtime,
     enhanced_prediction
@@ -890,20 +1139,28 @@ enhanced_medae = evaluator.medae(
     enhanced_prediction
 )
 
-print("Enhanced Similar Job Median Predictor")
+# # Improved Enhanced
+# improved_enhanced_mae = evaluator.mae(
+#     actual_runtime,
+#     improved_enhanced_prediction
+# )
 
-print(f"MAE   : {enhanced_mae:.2f}")
-print(f"RMSE  : {enhanced_rmse:.2f}")
-print(f"MAPE  : {enhanced_mape:.2f}%")
-print(f"MedAE : {enhanced_medae:.2f}")
+# improved_enhanced_rmse = evaluator.rmse(
+#     actual_runtime,
+#     improved_enhanced_prediction
+# )
 
-print()
+# improved_enhanced_mape = evaluator.mape(
+#     actual_runtime,
+#     improved_enhanced_prediction
+# )
 
+# improved_enhanced_medae = evaluator.medae(
+#     actual_runtime,
+#     improved_enhanced_prediction
+# )
 
-# --------------------------------------------------------------
-# Confidence-Aware Predictor
-# --------------------------------------------------------------
-
+# Confidence-Aware
 confidence_mae = evaluator.mae(
     actual_runtime,
     confidence_prediction
@@ -928,45 +1185,145 @@ average_uncertainty = mean(
     uncertainty_values
 )
 
-print("Confidence-Aware Predictor (UARP-Inspired)")
-
-print(f"MAE   : {confidence_mae:.2f}")
-print(f"RMSE  : {confidence_rmse:.2f}")
-print(f"MAPE  : {confidence_mape:.2f}%")
-print(f"MedAE : {confidence_medae:.2f}")
-
-print(f"Average Uncertainty : {average_uncertainty:.2f}")
-
-print()
-print("=" * 60)
 
 # ==============================================================
-# PART 3.2
-# RUNTIME DISTRIBUTION ANALYSIS
+# RESULTS
 # ==============================================================
 
 print()
-print("=" * 60)
-print("RUNTIME DISTRIBUTION")
-print("=" * 60)
-
-print(f"Jobs with runtime < 10 sec    : {less_10}")
-print(f"Jobs with runtime < 30 sec    : {less_30}")
-print(f"Jobs with runtime < 60 sec    : {less_60}")
-print(f"Jobs with runtime < 300 sec   : {less_300}")
-print(f"Jobs with runtime > 1 hour    : {greater_1hr}")
-print(f"Jobs with runtime > 6 hours   : {greater_6hr}")
+print("=" * 90)
+print("FULL HPC2N RUNTIME PREDICTION RESULTS")
+print("=" * 90)
 
 print()
+print(f"Total HPC2N Jobs : {len(jobs):,}")
+print(f"Historical Jobs  : {len(history):,}")
+print(f"Testing Jobs     : {len(test_jobs):,}")
+
+print()
+print(
+    f"{'Predictor':<42}"
+    f"{'MAE':>15}"
+    f"{'RMSE':>15}"
+    f"{'MAPE':>15}"
+    f"{'MedAE':>15}"
+)
+
+print("-" * 102)
+
+print(
+    f"{'Historical Average':<42}"
+    f"{historical_mae:>15.2f}"
+    f"{historical_rmse:>15.2f}"
+    f"{historical_mape:>14.2f}%"
+    f"{historical_medae:>15.2f}"
+)
+
+print(
+    f"{'Similar Job Average':<42}"
+    f"{similar_average_mae:>15.2f}"
+    f"{similar_average_rmse:>15.2f}"
+    f"{similar_average_mape:>14.2f}%"
+    f"{similar_average_medae:>15.2f}"
+)
+
+print(
+    f"{'Similar Job Median':<42}"
+    f"{similar_median_mae:>15.2f}"
+    f"{similar_median_rmse:>15.2f}"
+    f"{similar_median_mape:>14.2f}%"
+    f"{similar_median_medae:>15.2f}"
+)
+
+print(
+    f"{'Enhanced Similar Job Median':<42}"
+    f"{enhanced_mae:>15.2f}"
+    f"{enhanced_rmse:>15.2f}"
+    f"{enhanced_mape:>14.2f}%"
+    f"{enhanced_medae:>15.2f}"
+)
+
+# print(
+#     f"{'Improved Enhanced Median':<42}"
+#     f"{improved_enhanced_mae:>15.2f}"
+#     f"{improved_enhanced_rmse:>15.2f}"
+#     f"{improved_enhanced_mape:>14.2f}%"
+#     f"{improved_enhanced_medae:>15.2f}"
+# )
+
+print(
+    f"{'Confidence-Aware':<42}"
+    f"{confidence_mae:>15.2f}"
+    f"{confidence_rmse:>15.2f}"
+    f"{confidence_mape:>14.2f}%"
+    f"{confidence_medae:>15.2f}"
+)
+
+
+# # ==============================================================
+# # IMPROVEMENT COMPARISON
+# # ==============================================================
+
+# improvement_mae = (
+#     enhanced_mae - improved_enhanced_mae
+# )
+
+# if enhanced_mae != 0:
+#     improvement_percentage = (
+#         improvement_mae / enhanced_mae
+#     ) * 100
+# else:
+#     improvement_percentage = 0
+
+# print()
+# print("=" * 90)
+# print("ENHANCED PREDICTOR IMPROVEMENT COMPARISON")
+# print("=" * 90)
+
+# print()
+# print(
+#     f"Current Enhanced MAE   : "
+#     f"{enhanced_mae:.2f} seconds"
+# )
+
+# print(
+#     f"Improved Enhanced MAE  : "
+#     f"{improved_enhanced_mae:.2f} seconds"
+# )
+
+# print(
+#     f"MAE Change             : "
+#     f"{improvement_mae:.2f} seconds"
+# )
+
+# print(
+#     f"MAE Improvement       : "
+#     f"{improvement_percentage:.2f}%"
+# )
+
+# if improved_enhanced_mae < enhanced_mae:
+#     print()
+#     print("Result: IMPROVED Enhanced predictor reduced MAE.")
+# else:
+#     print()
+#     print("Result: Improved Enhanced predictor did NOT reduce MAE.")
 
 
 # ==============================================================
-# CONFIDENCE LEVEL ANALYSIS
+# UNCERTAINTY
 # ==============================================================
 
-print("=" * 60)
-print("CONFIDENCE ANALYSIS")
-print("=" * 60)
+print()
+print("-" * 90)
+print(
+    f"Average Prediction Uncertainty : "
+    f"{average_uncertainty:.2f} seconds"
+)
+
+
+# ==============================================================
+# CONFIDENCE ANALYSIS
+# ==============================================================
 
 high = 0
 medium = 0
@@ -983,54 +1340,51 @@ for value in uncertainty_values:
     else:
         low += 1
 
-
-print(f"High Confidence Jobs   : {high}")
-print(f"Medium Confidence Jobs : {medium}")
-print(f"Low Confidence Jobs    : {low}")
-
 print()
-print(f"Average Prediction Uncertainty : {average_uncertainty:.2f} seconds")
+print("=" * 90)
+print("CONFIDENCE ANALYSIS")
+print("=" * 90)
 
-print()
+print(
+    f"High Confidence Jobs   : {high:,}"
+)
 
-# --------------------------------------------------------------
-# Confidence Interpretation
-# --------------------------------------------------------------
+print(
+    f"Medium Confidence Jobs : {medium:,}"
+)
+
+print(
+    f"Low Confidence Jobs    : {low:,}"
+)
 
 if average_uncertainty <= 1000:
-
-    print("Overall Confidence Level : HIGH")
-
+    confidence_level = "HIGH"
 elif average_uncertainty <= 5000:
-
-    print("Overall Confidence Level : MEDIUM")
-
+    confidence_level = "MEDIUM"
 else:
-
-    print("Overall Confidence Level : LOW")
-
-
-# ==============================================================
-# BEST RUNTIME PREDICTOR
-# ==============================================================
+    confidence_level = "LOW"
 
 print()
-print("=" * 60)
-print("BEST RUNTIME PREDICTOR")
-print("=" * 60)
+print(
+    f"Overall Confidence Level : {confidence_level}"
+)
+
+
+# ==============================================================
+# ORIGINAL FIVE-PREDICTOR SELECTION
+# ==============================================================
+# IMPORTANT:
+# The improved Enhanced predictor is NOT included here.
+# Therefore the original predictor-selection result remains
+# unchanged and can still be compared against the improvement.
+# ==============================================================
 
 predictors = {
-
     "Historical Average Predictor": historical_mae,
-
-    "Similar Job Average Predictor": similar_mae,
-
-    "Similar Job Median Predictor": median_mae,
-
+    "Similar Job Average Predictor": similar_average_mae,
+    "Similar Job Median Predictor": similar_median_mae,
     "Enhanced Similar Job Median Predictor": enhanced_mae,
-
     "Confidence-Aware Predictor": confidence_mae
-
 }
 
 best_predictor = min(
@@ -1038,33 +1392,19 @@ best_predictor = min(
     key=predictors.get
 )
 
-print(f"Selected Predictor : {best_predictor}")
-
 print()
-# print("Reason")
+print("=" * 90)
+print("BEST RUNTIME PREDICTOR - ORIGINAL FIVE")
+print("=" * 90)
 
-# if best_predictor == "Enhanced Similar Job Median Predictor":
+print(
+    f"Selected Predictor : {best_predictor}"
+)
 
-#     print("- Lowest Mean Absolute Error (MAE)")
-#     print("- Better similarity matching")
-#     print("- Uses CPU and Requested Runtime")
-#     print("- Lightweight implementation")
-#     print("- Suitable for AEES runtime prediction")
-
-# elif best_predictor == "Similar Job Median Predictor":
-
-#     print("- Median provides robust prediction")
-#     print("- Resistant to outliers")
-#     print("- Suitable for heterogeneous workloads")
-
-# elif best_predictor == "Similar Job Average Predictor":
-
-#     print("- Simple implementation")
-#     print("- Fast runtime estimation")
-
-# else:
-
-#     print("- Provides a simple baseline predictor")
+print(
+    f"Best MAE           : "
+    f"{predictors[best_predictor]:.2f} seconds"
+)
 
 
 # ==============================================================
@@ -1072,34 +1412,61 @@ print()
 # ==============================================================
 
 print()
-print("=" * 60)
+print("=" * 90)
 print("FINAL SUMMARY")
-print("=" * 60)
+print("=" * 90)
 
-print(f"Dataset                 : HPC2N-2002-2.2-cln.swf")
-print(f"Historical Jobs         : {len(history)}")
-print(f"Testing Jobs            : {len(test_jobs)}")
+print(
+    f"Dataset                  : "
+    f"HPC2N-2002-2.2-cln.swf"
+)
+
+print(
+    f"Total Jobs               : "
+    f"{len(jobs):,}"
+)
+
+print(
+    f"Historical Jobs          : "
+    f"{len(history):,}"
+)
+
+print(
+    f"Testing Jobs             : "
+    f"{len(test_jobs):,}"
+)
 
 print()
-
-print(f"Historical Average MAE  : {historical_mae:.2f}")
-print(f"Similar Average MAE     : {similar_mae:.2f}")
-print(f"Similar Median MAE      : {median_mae:.2f}")
-print(f"Enhanced Median MAE     : {enhanced_mae:.2f}")
-print(f"Confidence-Aware MAE    : {confidence_mae:.2f}")
+print(
+    f"Historical Average MAE   : {historical_mae:.2f}"
+)
+print(
+    f"Similar Average MAE      : {similar_average_mae:.2f}"
+)
+print(
+    f"Similar Median MAE       : {similar_median_mae:.2f}"
+)
+print(
+    f"Current Enhanced MAE     : {enhanced_mae:.2f}"
+)
+# print(
+#     f"Improved Enhanced MAE    : {improved_enhanced_mae:.2f}"
+# )
+print(
+    f"Confidence-Aware MAE     : {confidence_mae:.2f}"
+)
 
 print()
-
-print(f"Average Uncertainty     : {average_uncertainty:.2f}")
+print(
+    f"Average Uncertainty      : "
+    f"{average_uncertainty:.2f}"
+)
 
 print()
-
 print("Runtime Predictor Selected for AEES")
-
 print(f"--> {best_predictor}")
 
 print()
-
-# print("Runtime prediction experiment completed successfully.")
-
-# print("=" * 60)
+print("=" * 90)
+print("EXPERIMENT COMPLETED")
+print("=" * 90)

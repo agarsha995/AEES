@@ -313,7 +313,7 @@ class EnhancedSimilarJobMedianPredictor:
                 "predicted_runtime": prediction,
                 "uncertainty": 0,
                 "confidence": 1.0
-            }
+            }\
 
         # ----------------------------------------------------------
         # Obtain similarity group

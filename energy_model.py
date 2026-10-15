@@ -19,7 +19,7 @@ Real MIT/DCGM measurements will be connected during
 end-to-end AEES integration.
 ============================================================
 """
-
+import math
 
 class EnergyModel:
 
@@ -74,50 +74,88 @@ class EnergyModel:
     # Calculate Energy
     # ========================================================
 
-    def calculate_energy(
-        self,
-        power_watts,
-        execution_time_seconds
-    ):
+    # def calculate_energy(
+    #     self,
+    #     power_watts,
+    #     execution_time_seconds
+    # ):
 
-        """
-        Calculate energy consumption.
+    #     """
+    #     Calculate energy consumption.
 
-        Energy = Power × Time
+    #     Energy = Power × Time
 
-        Returns:
-            Joules
-        """
+    #     Returns:
+    #         Joules
+    #     """
 
-        if power_watts is None:
+    #     if power_watts is None:
+    #         return None
+
+    #     if execution_time_seconds is None:
+    #         return None
+
+    #     if power_watts < 0:
+    #         return None
+
+    #     if execution_time_seconds < 0:
+    #         return None
+
+    #     return (
+    #         power_watts
+    #         * execution_time_seconds
+    #     )
+    def calculate_energy(self, power_watts, execution_time_seconds):
+
+        if power_watts is None or execution_time_seconds is None:
             return None
 
-        if execution_time_seconds is None:
+        try:
+            power_watts = float(power_watts)
+            execution_time_seconds = float(execution_time_seconds)
+        except (ValueError, TypeError):
             return None
 
-        if power_watts < 0:
+        if not math.isfinite(power_watts):
             return None
 
-        if execution_time_seconds < 0:
+        if not math.isfinite(execution_time_seconds):
             return None
 
-        return (
-            power_watts
-            * execution_time_seconds
-        )
+        if power_watts < 0 or execution_time_seconds < 0:
+            return None
+
+        return power_watts * execution_time_seconds
 
 
     # ========================================================
     # Joules to kWh
     # ========================================================
 
+    # def joules_to_kwh(self, energy_joules):
+
+    #     """
+    #     Convert Joules to kilowatt-hours.
+    #     """
+
+    #     if energy_joules is None:
+    #         return None
+
+    #     return energy_joules / 3_600_000
     def joules_to_kwh(self, energy_joules):
 
-        """
-        Convert Joules to kilowatt-hours.
-        """
-
         if energy_joules is None:
+            return None
+
+        try:
+            energy_joules = float(energy_joules)
+        except (ValueError, TypeError):
+            return None
+
+        if not math.isfinite(energy_joules):
+            return None
+
+        if energy_joules < 0:
             return None
 
         return energy_joules / 3_600_000

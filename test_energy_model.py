@@ -94,6 +94,38 @@ print("Power           :", 250.0)
 print("Maximum Power   :", 500.0)
 print("Score           :", score)
 
+# ============================================================
+# Test 6 — Invalid Energy Inputs
+# ============================================================
+
+print()
+print("=" * 60)
+print("INVALID INPUT TESTS")
+print("=" * 60)
+
+print("\nMissing Power")
+print("Expected: None")
+print("Actual:", model.calculate_energy(None, 100.0))
+
+print("\nNegative Power")
+print("Expected: None")
+print("Actual:", model.calculate_energy(-250.0, 100.0))
+
+print("\nMissing Execution Time")
+print("Expected: None")
+print("Actual:", model.calculate_energy(250.0, None))
+
+print("\nNegative Execution Time")
+print("Expected: None")
+print("Actual:", model.calculate_energy(250.0, -100.0))
+
+print("\nMissing Energy for Conversion")
+print("Expected: None")
+print("Actual:", model.joules_to_kwh(None))
+
+print("\nNegative Energy for Conversion")
+print("Expected: None")
+print("Actual:", model.joules_to_kwh(-1000.0))
 
 # ============================================================
 # Final

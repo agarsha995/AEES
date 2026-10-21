@@ -1,0 +1,42 @@
+AEES evaluation workload
+============================================================
+Cluster capacity from cluster_config.py:
+  GPUs 12, CPU-node cores 320, largest node 240 cores / 4 GPUs
+
+MIT records read              : 287,173
+  after runtime > 0             : 271,160
+  after GPU request > 0         : 201,949
+  after nodes_alloc == 1        : 192,435
+  after cpus_req <= 240         : 192,435
+  after gpu <= 4                : 192,435
+  unlimited timelimit           : 54,533
+  ran past finite timelimit     : 3,512 (kept)
+
+HPC2N records read            : 202,871
+  after runtime > 0             : 202,871
+  after cpu > 0                 : 202,871
+  after cpu <= 240              : 202,871
+  missing requested time        : 0
+  ran past requested time       : 14,817 (kept)
+
+--- Workload at 70% target load ---
+MIT weeks 24-25        : 2,791 GPU jobs, 26,647 GPU-h
+HPC2N from week 26     : 31,871 CPU jobs, 28.3 original weeks
+Simulated span         : 132.2 days (18.9 weeks)
+Arrival scale MIT      : x9.44 (stretched)
+Arrival scale HPC2N    : x0.67 (compressed)
+Offered GPU load       : 70.0% of 12 GPUs
+Offered CPU load       : 70.0% of 320 CPU-node cores
+Cores used by GPU jobs : 47.2 on average
+Total jobs             : 34,662
+
+--- Workload at 90% target load ---
+MIT weeks 24-25        : 2,791 GPU jobs, 26,647 GPU-h
+HPC2N from week 26     : 31,871 CPU jobs, 28.3 original weeks
+Simulated span         : 102.8 days (14.7 weeks)
+Arrival scale MIT      : x7.34 (stretched)
+Arrival scale HPC2N    : x0.52 (compressed)
+Offered GPU load       : 90.0% of 12 GPUs
+Offered CPU load       : 90.0% of 320 CPU-node cores
+Cores used by GPU jobs : 60.7 on average
+Total jobs             : 34,662

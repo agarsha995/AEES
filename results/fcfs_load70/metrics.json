@@ -1,0 +1,71 @@
+{
+  "policy": "FCFS",
+  "makespan_s": 13778209.785792826,
+  "makespan_days": 159.47002066889846,
+  "completed_jobs": 34662,
+  "rejected_jobs": 0,
+  "throughput_jobs_per_h": 9.056561189006437,
+  "all": {
+    "n": 34662,
+    "wait_mean_s": 110972.09782982043,
+    "wait_median_s": 18193.245163244894,
+    "wait_p95_s": 458107.3306790413,
+    "wait_max_s": 654143.3741402114,
+    "turnaround_mean_s": 128746.49673928901,
+    "bounded_slowdown_mean": 1800.3237112074328,
+    "bounded_slowdown_median": 2.618366280505227,
+    "started_immediately_share": 0.4360394668513069,
+    "backfilled_share": 0.0
+  },
+  "gpu_jobs": {
+    "n": 2791,
+    "wait_mean_s": 169893.48916737558,
+    "wait_median_s": 84243.0416459986,
+    "wait_p95_s": 515402.44684399804,
+    "wait_max_s": 654143.3741402114,
+    "turnaround_mean_s": 197464.2813565551,
+    "bounded_slowdown_mean": 1927.0293341151078,
+    "bounded_slowdown_median": 6.236004705083591,
+    "started_immediately_share": 0.27337871730562524,
+    "backfilled_share": 0.0
+  },
+  "cpu_jobs": {
+    "n": 31871,
+    "wait_mean_s": 105812.2470807659,
+    "wait_median_s": 14132.110211313935,
+    "wait_p95_s": 454657.1650915877,
+    "wait_max_s": 653933.5492789242,
+    "turnaround_mean_s": 122728.75845474224,
+    "bounded_slowdown_mean": 1789.227875070025,
+    "bounded_slowdown_median": 2.226384312126817,
+    "started_immediately_share": 0.45028395720247244,
+    "backfilled_share": 0.0
+  },
+  "utilization": {
+    "gpu_all": 0.5801907231985152,
+    "cores_all": 0.26506703861455494,
+    "cores_CPU": 0.36362602524321425,
+    "cores_GPU": 0.29221425987805305,
+    "gpu_GPU": 0.6247451326278883,
+    "cores_HYBRID": 0.1675604323011564,
+    "gpu_HYBRID": 0.5356363137691419
+  },
+  "placement": {
+    "gpu_jobs": {
+      "GPU": 1534,
+      "HYBRID": 1257
+    },
+    "cpu_jobs": {
+      "CPU": 23769,
+      "HYBRID": 4799,
+      "GPU": 3303
+    },
+    "cpu_jobs_on_gpu_capable_nodes_share": 0.2542122933073954
+  },
+  "meta": {
+    "workload": "workloads/workload_load70.csv",
+    "policy": "FCFS",
+    "jobs_in_workload": 34662,
+    "wall_clock_s": 0.4
+  }
+}

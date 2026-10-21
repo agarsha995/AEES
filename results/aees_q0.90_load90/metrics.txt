@@ -1,0 +1,39 @@
+Policy: AEES (Option A, margin q=0.90, N=500)
+============================================================
+Makespan            : 137.50 days
+Completed / rejected: 34,662 / 0
+Throughput          : 10.50 jobs/h
+
+                                     all      GPU jobs      CPU jobs
+Jobs                              34,662         2,791        31,871
+Mean wait                         4.11 h       50.68 h        0.03 h
+Median wait                       0.00 h       29.12 h        0.00 h
+95th pct wait                    14.91 h      164.94 h        0.00 h
+Max wait                        210.71 h      210.71 h       35.65 h
+Mean turnaround                   9.05 h       58.33 h        4.73 h
+Mean bounded slowdown             171.78       2118.37          1.32
+Median bounded slowdown             1.00          8.00          1.00
+Started immediately                92.6%         20.5%         98.9%
+Backfilled                         66.6%         28.0%         70.0%
+
+Utilization
+  gpu_all                    67.3%
+  cores_all                  30.7%
+  cores_CPU                  29.0%
+  cores_GPU                  37.5%
+  gpu_GPU                    68.0%
+  cores_HYBRID               29.4%
+  gpu_HYBRID                 66.5%
+
+Placement (node type: jobs)
+  gpu_jobs                {'GPU': 1407, 'HYBRID': 1384}
+  cpu_jobs                {'CPU': 15157, 'HYBRID': 9785, 'GPU': 6929}
+  CPU jobs on GPU/hybrid nodes: 52.4%
+
+Runtime estimates and reservations
+  estimate too short               16.7%
+  estimate median error             0.25 h
+  backfilled jobs that overran     15.4%
+  jobs given a reservation         1,583
+  started later than promised      65.8%
+  average lateness (late ones)      1.04 h

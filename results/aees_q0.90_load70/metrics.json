@@ -1,0 +1,79 @@
+{
+  "policy": "AEES (Option A, margin q=0.90, N=500)",
+  "makespan_s": 13868916.843795473,
+  "makespan_days": 160.5198708772624,
+  "completed_jobs": 34662,
+  "rejected_jobs": 0,
+  "throughput_jobs_per_h": 8.99732844355644,
+  "all": {
+    "n": 34662,
+    "wait_mean_s": 11432.92239374071,
+    "wait_median_s": 0.0,
+    "wait_p95_s": 24956.091485615274,
+    "wait_max_s": 765192.8750041332,
+    "turnaround_mean_s": 29207.32130320929,
+    "bounded_slowdown_mean": 124.80793139097904,
+    "bounded_slowdown_median": 1.0,
+    "started_immediately_share": 0.9368184178639433,
+    "backfilled_share": 0.4566960937049218
+  },
+  "gpu_jobs": {
+    "n": 2791,
+    "wait_mean_s": 141000.22754724242,
+    "wait_median_s": 60092.19166253507,
+    "wait_p95_s": 489884.2878575558,
+    "wait_max_s": 765192.8750041332,
+    "turnaround_mean_s": 168571.0197364219,
+    "bounded_slowdown_mean": 1538.0949704010075,
+    "bounded_slowdown_median": 4.945890766826644,
+    "started_immediately_share": 0.2948763883912576,
+    "backfilled_share": 0.2669294159799355
+  },
+  "cpu_jobs": {
+    "n": 31871,
+    "wait_mean_s": 86.48366626359127,
+    "wait_median_s": 0.0,
+    "wait_p95_s": 0.0,
+    "wait_max_s": 105719.60921389982,
+    "turnaround_mean_s": 17002.995040239934,
+    "bounded_slowdown_mean": 1.0438786195884797,
+    "bounded_slowdown_median": 1.0,
+    "started_immediately_share": 0.9930344200056478,
+    "backfilled_share": 0.4733142982648803
+  },
+  "utilization": {
+    "gpu_all": 0.5763960942325701,
+    "cores_all": 0.26333341719934356,
+    "cores_CPU": 0.260610185448043,
+    "cores_GPU": 0.3408423299736459,
+    "gpu_GPU": 0.536685230516991,
+    "cores_HYBRID": 0.23200191751599522,
+    "gpu_HYBRID": 0.6161069579481492
+  },
+  "placement": {
+    "gpu_jobs": {
+      "GPU": 1445,
+      "HYBRID": 1346
+    },
+    "cpu_jobs": {
+      "CPU": 15660,
+      "GPU": 8386,
+      "HYBRID": 7825
+    },
+    "cpu_jobs_on_gpu_capable_nodes_share": 0.5086442220200182
+  },
+  "estimates": {
+    "reserved_jobs": 1317,
+    "reserved_started_late_share": 0.5770690964312832,
+    "reserved_mean_delay_h": 1.2988326767920793,
+    "estimate_too_short_share": 0.16695516704171715,
+    "estimate_median_error_h": 0.24791666666666667,
+    "backfilled_overran_share": 0.1470625394819962
+  },
+  "meta": {
+    "workload": "workloads/workload_load70.csv",
+    "policy": "AEES (Option A, margin q=0.90, N=500)",
+    "jobs_in_workload": 34662,
+    "wall_clock_s": 8.1
+  }
+}

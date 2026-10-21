@@ -1,0 +1,31 @@
+Policy: FCFS
+============================================================
+Makespan            : 133.99 days
+Completed / rejected: 34,662 / 0
+Throughput          : 10.78 jobs/h
+
+                                     all      GPU jobs      CPU jobs
+Jobs                              34,662         2,791        31,871
+Mean wait                        66.04 h       71.48 h       65.56 h
+Median wait                      57.78 h       58.07 h       57.78 h
+95th pct wait                   173.05 h      186.38 h      172.26 h
+Max wait                        200.99 h      200.99 h      200.94 h
+Mean turnaround                  70.97 h       79.14 h       70.26 h
+Mean bounded slowdown            5687.64       3207.72       5904.82
+Median bounded slowdown            57.86         16.70         72.19
+Started immediately                18.9%         12.8%         19.5%
+Backfilled                          0.0%          0.0%          0.0%
+
+Utilization
+  gpu_all                    69.1%
+  cores_all                  31.5%
+  cores_CPU                  36.5%
+  cores_GPU                  36.4%
+  gpu_GPU                    64.4%
+  cores_HYBRID               25.1%
+  gpu_HYBRID                 73.7%
+
+Placement (node type: jobs)
+  gpu_jobs                {'GPU': 1399, 'HYBRID': 1392}
+  cpu_jobs                {'CPU': 19388, 'HYBRID': 7912, 'GPU': 4571}
+  CPU jobs on GPU/hybrid nodes: 39.2%

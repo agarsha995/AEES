@@ -1,0 +1,71 @@
+{
+  "policy": "EASY (unlimited cap max = 365.0 days)",
+  "makespan_s": 13837183.040907722,
+  "makespan_days": 160.15258149198752,
+  "completed_jobs": 34662,
+  "rejected_jobs": 0,
+  "throughput_jobs_per_h": 9.017962661265353,
+  "all": {
+    "n": 34662,
+    "wait_mean_s": 11457.73123936018,
+    "wait_median_s": 0.0,
+    "wait_p95_s": 24458.82317915018,
+    "wait_max_s": 682637.8750041332,
+    "turnaround_mean_s": 29232.130148828757,
+    "bounded_slowdown_mean": 134.06500667650482,
+    "bounded_slowdown_median": 1.0,
+    "started_immediately_share": 0.9385782701517512,
+    "backfilled_share": 0.4467139807281749
+  },
+  "gpu_jobs": {
+    "n": 2791,
+    "wait_mean_s": 141469.6539661409,
+    "wait_median_s": 69558.87526455335,
+    "wait_p95_s": 497487.78241774114,
+    "wait_max_s": 682637.8750041332,
+    "turnaround_mean_s": 169040.4461553204,
+    "bounded_slowdown_mean": 1653.4727066876267,
+    "bounded_slowdown_median": 4.904691672441541,
+    "started_immediately_share": 0.30777499104263706,
+    "backfilled_share": 0.2164098889286994
+  },
+  "cpu_jobs": {
+    "n": 31871,
+    "wait_mean_s": 72.35656236714435,
+    "wait_median_s": 0.0,
+    "wait_p95_s": 0.0,
+    "wait_max_s": 92566.5747161042,
+    "turnaround_mean_s": 16988.867936343486,
+    "bounded_slowdown_mean": 1.007779393675877,
+    "bounded_slowdown_median": 1.0,
+    "started_immediately_share": 0.9938188321671739,
+    "backfilled_share": 0.4668821185403659
+  },
+  "utilization": {
+    "gpu_all": 0.5777179846770024,
+    "cores_all": 0.2639373385849646,
+    "cores_CPU": 0.44992627679127656,
+    "cores_GPU": 0.2704313561464979,
+    "gpu_GPU": 0.566513669014753,
+    "cores_HYBRID": 0.09938434120489624,
+    "gpu_HYBRID": 0.5889223003392519
+  },
+  "placement": {
+    "gpu_jobs": {
+      "GPU": 1657,
+      "HYBRID": 1134
+    },
+    "cpu_jobs": {
+      "CPU": 29947,
+      "GPU": 1081,
+      "HYBRID": 843
+    },
+    "cpu_jobs_on_gpu_capable_nodes_share": 0.060368359951052684
+  },
+  "meta": {
+    "workload": "workloads/workload_load70.csv",
+    "policy": "EASY (unlimited cap max = 365.0 days)",
+    "jobs_in_workload": 34662,
+    "wall_clock_s": 4.9
+  }
+}

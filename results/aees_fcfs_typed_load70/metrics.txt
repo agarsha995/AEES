@@ -1,0 +1,31 @@
+Policy: AEES-FCFS (type preference)
+============================================================
+Makespan            : 159.34 days
+Completed / rejected: 34,662 / 0
+Throughput          : 9.06 jobs/h
+
+                                     all      GPU jobs      CPU jobs
+Jobs                              34,662         2,791        31,871
+Mean wait                        31.18 h       46.87 h       29.81 h
+Median wait                       5.25 h       22.39 h        4.60 h
+95th pct wait                   126.32 h      143.54 h      125.30 h
+Max wait                        181.91 h      181.91 h      181.85 h
+Mean turnaround                  36.12 h       54.53 h       34.51 h
+Mean bounded slowdown            1877.04       1896.83       1875.30
+Median bounded slowdown             2.68          6.09          2.21
+Started immediately                43.7%         27.4%         45.1%
+Backfilled                          0.0%          0.0%          0.0%
+
+Utilization
+  gpu_all                    58.1%
+  cores_all                  26.5%
+  cores_CPU                  35.6%
+  cores_GPU                  25.3%
+  gpu_GPU                    60.6%
+  cores_HYBRID               19.2%
+  gpu_HYBRID                 55.5%
+
+Placement (node type: jobs)
+  gpu_jobs                {'GPU': 1460, 'HYBRID': 1331}
+  cpu_jobs                {'CPU': 24395, 'HYBRID': 4988, 'GPU': 2488}
+  CPU jobs on GPU/hybrid nodes: 23.5%

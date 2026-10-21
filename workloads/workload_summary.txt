@@ -11,6 +11,7 @@ MIT records read              : 287,173
   after gpu <= 4                : 192,435
   unlimited timelimit           : 54,533
   ran past finite timelimit     : 3,512 (kept)
+  repeated job ids renamed      : 40
 
 HPC2N records read            : 202,871
   after runtime > 0             : 202,871
@@ -18,6 +19,7 @@ HPC2N records read            : 202,871
   after cpu <= 240              : 202,871
   missing requested time        : 0
   ran past requested time       : 14,817 (kept)
+  repeated job ids renamed      : 0
 
 --- Workload at 70% target load ---
 MIT weeks 24-25        : 2,791 GPU jobs, 26,647 GPU-h

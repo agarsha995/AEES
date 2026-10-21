@@ -1,0 +1,472 @@
+"""
+============================================================
+AEES Simulation
+File: policies_sim.py
+
+Purpose:
+    Scheduling policies for the AEES simulator.
+
+    Every policy answers one question at every scheduling
+    point: "Which waiting jobs start now, and on which node?"
+
+    Interface:
+        policy.select(now, queue, cluster, running)
+            -> list of (job, node) pairs to start now
+
+        now      current simulated time (s)
+        queue    waiting jobs in arrival order (iterable of dicts)
+        cluster  the simulated Cluster (fresh copy per run)
+        running  dict job_id -> {"job", "node", "start"}
+
+    The simulator allocates the returned jobs in the returned
+    order. A policy must therefore only return pairs that are
+    feasible after all earlier pairs in the same list have
+    been allocated; helpers below track that.
+
+    This file does NOT modify policies.py (the six AEES
+    policies). The AEES policy added later will call the
+    existing AEES scoring through adaptive_scheduler.py.
+
+Policies in this file:
+    FCFS        strict first come, first served, first-fit placement
+    EASY        EASY backfilling on user estimates, first-fit placement
+    AEES-FCFS   strict FCFS order, node chosen by the user's AEES
+                scheduler (adaptive_scheduler.py + policies.py,
+                both unchanged)                         (Option A)
+    AEES-FCFS (type preference)
+                as AEES-FCFS, but CPU jobs are scored on CPU
+                nodes first; GPU/hybrid nodes only if no CPU
+                node fits                               (Option B)
+============================================================
+"""
+
+import contextlib                                 # temporarily silences printed output
+import math                                       # ceil() for the safety-margin quantile
+import io                                         # an in-memory "screen" that swallows printed text
+
+
+# ============================================================
+# Helpers
+# ============================================================
+
+def fits(job, free_cpu, free_gpu):                # do the free resources cover the job's needs?
+    return job["cpu"] <= free_cpu and job["gpu"] <= free_gpu   # enough cores AND enough GPUs
+
+
+def gpu_ok(job, node):                            # is the node the right TYPE for this job?
+    """GPU jobs need a GPU-capable node; CPU jobs may run anywhere."""
+    return job["gpu"] == 0 or node.total_gpu > 0  # CPU job: any node; GPU job: node must have GPUs
+
+
+class FreeView:                                   # a scratch copy of the free resources
+    """
+    Tracks free resources while a policy plans several starts
+    at the same instant, without touching the real nodes.
+    """
+
+    def __init__(self, cluster):                  # take a snapshot of what is free right now
+        self.cpu = {n.node_id: n.available_cpu for n in cluster.nodes}   # free cores per node
+        self.gpu = {n.node_id: n.available_gpu for n in cluster.nodes}   # free GPUs per node
+
+    def can_place(self, job, node):               # could the job start on this node (in the snapshot)?
+        return gpu_ok(job, node) and fits(job, self.cpu[node.node_id], self.gpu[node.node_id])  # type + space
+
+    def take(self, job, node):                    # mark the job's resources as used (in the snapshot)
+        self.cpu[node.node_id] -= job["cpu"]      # fewer free cores
+        self.gpu[node.node_id] -= job["gpu"]      # fewer free GPUs
+
+
+# ============================================================
+# Base class
+# ============================================================
+
+class Policy:                                     # the common shape of every scheduling policy
+
+    name = "base"                                 # name shown in the results
+
+    def select(self, now, queue, cluster, running):   # every policy must provide this method
+        raise NotImplementedError                 # the base class itself cannot schedule
+
+
+# ============================================================
+# FCFS with first-fit placement
+# ============================================================
+
+class FCFS(Policy):                               # First Come, First Served
+    """
+    Strict FCFS: jobs start in arrival order. If the job at the
+    head of the queue cannot start, no later job may start
+    (no backfilling). Placement: the first node in cluster order
+    with enough free CPU and GPU.
+    """
+
+    name = "FCFS"                                 # name shown in the results
+
+    def place(self, job, cluster, free):          # choose a node: the first one that fits ("first fit")
+        for node in cluster.nodes:                # go through the nodes in cluster order
+            if free.can_place(job, node):         # if the job fits on this node ...
+                return node                       # ... take it
+        return None                               # no node fits right now
+
+    def select(self, now, queue, cluster, running):   # decide which jobs start now
+        free = FreeView(cluster)                  # snapshot of the free resources
+        decisions = []                            # (job, node) pairs to start
+        for job in queue:                         # go through the waiting jobs in arrival order
+            node = self.place(job, cluster, free) # find a node for this job
+            if node is None:                      # if it does not fit anywhere ...
+                break                      # head of queue blocks everything behind it
+            free.take(job, node)                  # reserve its resources in the snapshot
+            decisions.append((job, node))         # remember: start this job on this node
+        return decisions                          # hand the decisions to the simulator
+
+
+# ============================================================
+# EASY backfilling with first-fit placement
+# ============================================================
+
+class EASY(Policy):                               # EASY backfilling
+    """
+    EASY backfilling (one reservation, for the job at the head
+    of the queue).
+
+    1. Start jobs from the head of the queue in FCFS order,
+       first-fit, while they fit.
+    2. When the head job H cannot start, reserve for it the
+       earliest time (shadow time) and node at which enough
+       resources become free, according to the ESTIMATED end
+       times of running jobs.
+    3. Later jobs may start now ("backfill") on any node except
+       the reserved one. On the reserved node they may start
+       only if they are estimated to finish by the shadow time,
+       or if they fit into the resources H does not need there
+       at the shadow time.
+
+    Estimates: the user estimate (MIT timelimit, HPC2N requested
+    time). Jobs without one get `unlimited_estimate`. A running
+    job that has passed its estimate is assumed to end now.
+    """
+
+    name = "EASY"                                 # name shown in the results
+
+    def __init__(self, unlimited_estimate):       # create EASY with its one setting
+        self.unlimited_estimate = float(unlimited_estimate)   # estimate (s) for jobs without one
+        self.name = "EASY"                        # name shown in the results
+        self.first_shadow = {}                    # job id -> first start time promised by a reservation
+
+    # ---------------- estimates ----------------
+
+    def estimate(self, job):                      # how long EASY THINKS the job will run
+        est = job.get("user_estimate")            # the user's own estimate (may be None)
+        return self.unlimited_estimate if est is None else est   # no estimate -> use the cap
+
+    @staticmethod
+    def estimated_end(start, estimate, now):      # when EASY thinks a running job will end
+        """Overrun rule: a job past its estimate is assumed to end now."""
+        return max(start + estimate, now)         # start + estimate, but never earlier than now
+
+    # ---------------- reservation ----------------
+
+    def reservation(self, head, now, cluster, running, planned, free):   # find the head job's reservation
+        """
+        Earliest (shadow_time, node, extra_cpu, extra_gpu) for the
+        head job, or None if no node can ever host it.
+        """
+        ends = {n.node_id: [] for n in cluster.nodes}   # per node: list of (expected end, cores, GPUs)
+        for entry in running.values():            # for every job that is already running ...
+            j = entry["job"]                      # ... the job itself
+            ends[entry["node"].node_id].append(   # ... record when it is expected to free what:
+                (self.estimated_end(entry["start"], self.estimate(j), now), j["cpu"], j["gpu"]))
+        for j, node in planned:                   # jobs EASY already decided to start now
+            ends[node.node_id].append((now + self.estimate(j), j["cpu"], j["gpu"]))   # they free later
+
+        best = None                               # best reservation found so far
+        for node in cluster.nodes:                # try every node:
+            if not gpu_ok(head, node) or head["cpu"] > node.total_cpu or head["gpu"] > node.total_gpu:
+                continue                          # skip nodes that can never host the head job
+            cpu, gpu = free.cpu[node.node_id], free.gpu[node.node_id]   # what is free right now
+            t = now                               # earliest possible start, starting from now
+            for end, c, g in sorted(ends[node.node_id]):   # walk through expected releases, earliest first
+                if fits(head, cpu, gpu):          # enough free already?
+                    break                         # then the head job could start at time t
+                cpu, gpu, t = cpu + c, gpu + g, end   # otherwise wait for the next release
+            if not fits(head, cpu, gpu):          # still not enough after all releases?
+                continue                          # this node cannot help
+            if best is None or t < best[0]:       # earliest start so far?
+                best = (t, node, cpu - head["cpu"], gpu - head["gpu"])   # keep it, plus the leftover
+                                                  # ("extra") cores/GPUs the head job does not need
+        return best                               # (shadow time, node, extra cores, extra GPUs) or None
+
+    # ---------------- selection ----------------
+
+    def select(self, now, queue, cluster, running):   # decide which jobs start now
+        free = FreeView(cluster)                  # snapshot of the free resources
+        decisions = []                            # (job, node) pairs to start
+        queue = iter(queue)                       # walk through the queue only once, in order
+
+        # Step 1: FCFS starts from the head of the queue
+        head = None                               # the first job that cannot start (if any)
+        for job in queue:                         # jobs in arrival order
+            node = next((n for n in cluster.nodes if free.can_place(job, n)), None)   # first node that fits
+            if node is None:                      # it does not fit anywhere right now:
+                head = job                        # this is the blocked head job
+                break                             # stop the FCFS part here
+            free.take(job, node)                  # it fits: reserve its resources
+            decisions.append((job, node))         # and start it
+        if head is None:                          # every waiting job could start?
+            return decisions                      # then we are done
+
+        # Step 2: reservation for the blocked head job
+        res = self.reservation(head, now, cluster, running, decisions, free)   # when/where can it start?
+        if res is None:                           # no reservation possible
+            return decisions                      # only start what step 1 decided
+        shadow, rnode, extra_cpu, extra_gpu = res # reserved time, reserved node, leftover resources
+        self.first_shadow.setdefault(head["id"], shadow)   # remember the FIRST promise (for the metrics)
+
+        # Step 3: backfilling
+        for job in queue:                         # the remaining jobs behind the head job
+            if max(free.cpu.values()) == 0:       # no free core anywhere?
+                break                                  # nothing left to fill
+            ends_by = now + self.estimate(job) <= shadow   # would it finish before the reserved time?
+            chosen = None                         # node chosen for this job (none yet)
+            for node in cluster.nodes:            # try the nodes in cluster order
+                if not free.can_place(job, node): # does not fit here right now
+                    continue                      # try the next node
+                if node is not rnode:             # any node other than the reserved one is fine
+                    chosen = node
+                    break
+                if ends_by or (job["cpu"] <= extra_cpu and job["gpu"] <= extra_gpu):   # on the reserved
+                    chosen = node                 # node only if it ends in time, or uses only resources
+                    break                         # the head job will not need
+            if chosen is None:                    # no allowed node for this job
+                continue                          # it keeps waiting; look at the next job
+            if chosen is rnode and not ends_by:   # it uses the head job's leftover resources:
+                extra_cpu -= job["cpu"]           # fewer leftover cores remain
+                extra_gpu -= job["gpu"]           # fewer leftover GPUs remain
+            free.take(job, chosen)                # reserve its resources in the snapshot
+            job["backfilled"] = True              # mark it as a backfilled job (for the metrics)
+            decisions.append((job, chosen))       # start it
+        return decisions                          # hand the decisions to the simulator
+
+
+# ============================================================
+# AEES-FCFS: FCFS order, AEES node selection
+# ============================================================
+
+class AEESFCFS(Policy):                           # AEES placement with strict FCFS order
+    """
+    Jobs start in strict FCFS order (as FCFS). The node for each
+    job is chosen by the user's AdaptiveScheduler, unchanged:
+        determine_resource_type -> find_feasible_nodes
+        -> evaluate_nodes (six-policy AEES score)
+        -> select_best_node (EAS, ALBS, Util, node-ID tie-breaks)
+    Jobs need predictions attached (simulator --predictions),
+    because RAS uses predicted_runtime and EAS uses
+    prediction_confidence.
+
+    The scheduler scores nodes from their CURRENT free resources,
+    so every job started in the same instant is allocated
+    immediately (the next job sees the updated nodes) and all are
+    released again before returning; the simulator then performs
+    the real allocations. The cluster is left exactly as found.
+    """
+
+    name = "AEES-FCFS"                            # name shown in the results
+
+    def __init__(self):                           # create the policy
+        from adaptive_scheduler import AdaptiveScheduler   # the user's scheduler (imported, never changed)
+        self.scheduler = AdaptiveScheduler()      # one scheduler object, reused for every decision
+
+    def candidates(self, job, feasible):          # which feasible nodes AEES may score
+        return feasible                           # plain AEES: every feasible node (Option A)
+
+    def place(self, job, cluster, allowed=None):  # the AEES node choice for one job, or None
+        self.scheduler.cluster = cluster          # let it score the SIMULATED cluster (not the global one)
+        rtype = self.scheduler.determine_resource_type(job)          # CPU / GPU / CPU+GPU
+        feasible = self.scheduler.find_feasible_nodes(job, rtype)    # nodes with enough free resources now
+        if allowed is not None:                   # backfilling may forbid some nodes (reserved node):
+            feasible = [n for n in feasible if n in allowed]         # keep only the allowed ones
+        feasible = self.candidates(job, feasible) # which of them may be scored (all, in plain AEES)
+        if not feasible:                          # nothing fits right now
+            return None                           # the job has to wait
+        with contextlib.redirect_stdout(io.StringIO()):   # select_best_node prints every tie; keep it quiet
+            evaluated = self.scheduler.evaluate_nodes(job, feasible)   # six-policy AEES score per node
+            best = self.scheduler.select_best_node(evaluated)          # highest score + tie-breaks
+        return best["node"] if best else None     # the chosen node
+
+    def select(self, now, queue, cluster, running):   # decide which jobs start now
+        decisions = []                            # (job, node) pairs to start
+        try:                                      # (the "finally" below always undoes the test allocations)
+            for job in queue:                     # waiting jobs in arrival order
+                if job.get("predicted_runtime") is None:   # AEES needs a prediction for every job
+                    raise RuntimeError("AEES-FCFS needs predictions: run the simulator with --predictions")
+                node = self.place(job, cluster)   # AEES chooses the node
+                if node is None:                  # the head job does not fit anywhere:
+                    break                         # strict FCFS, everything behind it waits
+                node.allocate(job)                # occupy it now, so the next job sees the new state
+                decisions.append((job, node))     # remember: start this job on this node
+        finally:                                  # in every case:
+            for job, node in reversed(decisions): # undo the temporary allocations, newest first
+                node.release(job)                 # the cluster is exactly as before
+        return decisions                          # the simulator performs the real allocations
+
+
+class AEESFCFSTyped(AEESFCFS):                    # Option B: AEES-FCFS with a node-type preference
+    """
+    Identical to AEES-FCFS, with one step before scoring:
+    a CPU-only job is scored only on CPU nodes when at least one
+    CPU node can take it now; only if no CPU node fits are GPU
+    and hybrid nodes considered. GPU jobs are unchanged (they can
+    only use GPU-capable nodes anyway). The six-policy formula,
+    weights and tie-breaks are untouched; only the candidate set
+    changes, as in the earlier type-matching find_feasible_nodes.
+    """
+
+    name = "AEES-FCFS (type preference)"          # name shown in the results
+
+    def candidates(self, job, feasible):          # which feasible nodes AEES may score
+        if job["gpu"] > 0:                        # GPU job:
+            return feasible                       # unchanged
+        cpu_nodes = [n for n in feasible if n.node_type == "CPU"]   # feasible CPU nodes
+        return cpu_nodes if cpu_nodes else feasible   # CPU nodes first; GPU/hybrid only as a fallback
+
+
+# ============================================================
+# Full AEES: prediction-based backfilling + AEES placement
+# ============================================================
+
+class AEES(EASY):                                 # the full AEES scheduler
+    """
+    Queue order: EASY-style backfilling (one reservation for the
+    head job), but every runtime estimate comes from the runtime
+    PREDICTION plus an adaptive safety margin (UARP-inspired),
+    instead of the user's estimate.
+
+    Safety margin, learned online and per job source (MIT/HPC2N):
+        ratio  = actual runtime / predicted runtime of each job that
+                 has FINISHED in this simulation (no future data)
+        factor = the q-quantile (default 0.90) of the last N
+                 (default 500) ratios
+        estimate = min(prediction x factor, user estimate)
+    Until 20 jobs of a source have finished, the user estimate is
+    used (as EASY). The estimate of a job is fixed when it starts.
+
+    Node choice: the user's AEES scheduler (six-policy score),
+    via AEESFCFS (Option A) or AEESFCFSTyped (Option B), for both
+    normal starts and backfilled jobs.
+    """
+
+    MIN_SAMPLES = 20                              # finished jobs needed before the margin is trusted
+
+    def __init__(self, unlimited_estimate, typed=False, quantile=0.90, window=500):   # create AEES
+        super().__init__(unlimited_estimate)      # EASY part (reservation logic, unlimited cap)
+        self.placer = AEESFCFSTyped() if typed else AEESFCFS()   # node choice: Option B or Option A
+        self.quantile = quantile                  # safety level, e.g. 0.90
+        self.window = window                      # how many recent finished jobs to learn from
+        self.ratios = {}                          # source -> recent (actual / predicted) ratios
+        self._factor = {}                         # source -> current margin factor (cached)
+        option = "B, type preference" if typed else "A"
+        self.name = f"AEES (Option {option}, margin q={quantile:.2f}, N={window})"   # name in the results
+
+    # ---------------- learning the margin ----------------
+
+    def on_complete(self, job, now):              # called by the simulator when a job finishes
+        from collections import deque             # fixed-length list: the oldest ratio drops out
+        r = self.ratios.setdefault(job["source"], deque(maxlen=self.window))   # this source's ratios
+        r.append(job["runtime"] / max(job["predicted_runtime"], 1.0))          # actual / predicted
+        self._factor.pop(job["source"], None)     # the margin must be recomputed
+
+    def factor(self, source):                     # current safety factor for a source (or None)
+        if source not in self._factor:            # not computed since the last finished job?
+            r = self.ratios.get(source, ())       # its recent ratios
+            if len(r) < self.MIN_SAMPLES:         # too few to trust
+                self._factor[source] = None       # -> no factor yet
+            else:                                 # enough:
+                s = sorted(r)                     # sort the ratios
+                k = max(0, math.ceil(self.quantile * len(s)) - 1)  # smallest value covering q of the jobs
+                self._factor[source] = s[k]       # e.g. 90% of recent jobs had ratio <= this
+        return self._factor[source]               # the factor (or None)
+
+    # ---------------- estimates ----------------
+
+    def current_estimate(self, job):              # AEES runtime estimate for a job that has not started
+        user = job.get("user_estimate")           # the user's own estimate (may be None)
+        cap = self.unlimited_estimate if user is None else user   # never plan longer than this
+        f = self.factor(job["source"])            # current safety factor
+        if f is None:                             # not enough experience yet:
+            return cap                            # behave like EASY
+        return max(1.0, min(job["predicted_runtime"] * f, cap))   # prediction x margin, capped by the user
+
+    def estimate(self, job):                      # used by the reservation logic (EASY part)
+        est = job.get("aees_estimate")            # fixed when the job started ...
+        return est if est is not None else self.current_estimate(job)   # ... otherwise computed now
+
+    # ---------------- selection ----------------
+
+    def select(self, now, queue, cluster, running):   # decide which jobs start now
+        free = FreeView(cluster)                  # snapshot of the free resources
+        decisions = []                            # (job, node) pairs to start
+        queue = iter(queue)                       # walk through the queue once, in arrival order
+        try:                                      # (the "finally" below always undoes test allocations)
+            # Step 1: FCFS starts from the head, node chosen by AEES
+            head = None                           # the first job that cannot start (if any)
+            for job in queue:                     # jobs in arrival order
+                node = self.placer.place(job, cluster)   # AEES node choice
+                if node is None:                  # does not fit anywhere right now:
+                    head = job                    # this is the blocked head job
+                    break                         # stop the FCFS part
+                self._take(job, node, free, decisions)   # start it
+            if head is None:                      # every waiting job could start
+                return decisions                  # done
+
+            # Step 2: reservation for the head job, using AEES estimates
+            res = self.reservation(head, now, cluster, running, decisions, free)   # when/where?
+            if res is None:                       # no reservation possible
+                return decisions                  # only start what step 1 decided
+            shadow, rnode, extra_cpu, extra_gpu = res   # reserved time, node, leftover resources
+            self.first_shadow.setdefault(head["id"], shadow)   # remember the first promise
+
+            # Step 3: backfilling, node chosen by AEES among the allowed nodes
+            for job in queue:                     # the jobs behind the head job
+                if max(free.cpu.values()) == 0:   # no free core anywhere
+                    break                         # nothing left to fill
+                ends_by = now + self.current_estimate(job) <= shadow   # done before the reserved time?
+                may_use_rnode = ends_by or (job["cpu"] <= extra_cpu and job["gpu"] <= extra_gpu)
+                allowed = [n for n in cluster.nodes if n is not rnode or may_use_rnode]   # allowed nodes
+                node = self.placer.place(job, cluster, allowed)   # AEES picks among them
+                if node is None:                  # no allowed node fits
+                    continue                      # it keeps waiting
+                if node is rnode and not ends_by: # it uses the head job's leftover resources:
+                    extra_cpu -= job["cpu"]       # fewer leftover cores
+                    extra_gpu -= job["gpu"]       # fewer leftover GPUs
+                job["backfilled"] = True          # mark it as backfilled (for the metrics)
+                self._take(job, node, free, decisions)   # start it
+            return decisions                      # hand the decisions to the simulator
+        finally:                                  # in every case:
+            for job, node in reversed(decisions): # undo the temporary allocations, newest first
+                node.release(job)                 # the cluster is exactly as before
+
+    def _take(self, job, node, free, decisions):  # plan one start
+        job["aees_estimate"] = self.current_estimate(job)   # fix its estimate now (used while it runs)
+        node.allocate(job)                        # occupy it temporarily, so the next job sees it
+        free.take(job, node)                      # keep the snapshot in step
+        decisions.append((job, node))             # start this job on this node
+
+
+def unlimited_cap(jobs, rule):                    # turns the --unlimited-cap option into seconds
+    """Estimate used for jobs without a user estimate."""
+    if rule == "max":                             # "max": the longest estimate any job gave
+        finite = [j["user_estimate"] for j in jobs if j.get("user_estimate") is not None]   # all estimates
+        return max(finite)                        # the largest one
+    if rule.endswith("d"):                        # e.g. "7d" = 7 days
+        return float(rule[:-1]) * 86400           # days -> seconds
+    raise ValueError(f"Unknown unlimited-cap rule: {rule}")   # anything else is an error
+
+
+POLICIES = {                                      # the policies the simulator can use, by name:
+    "fcfs": FCFS,                                 # --policy fcfs
+    "easy": EASY,                                 # --policy easy
+    "aees-fcfs": AEESFCFS,                        # --policy aees-fcfs (needs --predictions), Option A
+    "aees-fcfs-typed": AEESFCFSTyped,             # --policy aees-fcfs-typed (needs --predictions), Option B
+    "aees": AEES,                                 # --policy aees        full AEES, Option A placement
+    "aees-typed": AEES,                           # --policy aees-typed  full AEES, Option B placement
+}

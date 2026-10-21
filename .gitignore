@@ -10,3 +10,8 @@ venv/
 dcgm.csv
 scheduler_data.csv
 EOF
+
+# AEES simulation: large generated files (recreate with workload_builder.py / predictors_sim.py / simulator.py)
+workloads/*.csv
+results/*/jobs.csv
+results/*/nodes.csv

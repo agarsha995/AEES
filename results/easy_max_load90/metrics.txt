@@ -1,0 +1,31 @@
+Policy: EASY (unlimited cap max = 365.0 days)
+============================================================
+Makespan            : 135.82 days
+Completed / rejected: 34,662 / 0
+Throughput          : 10.63 jobs/h
+
+                                     all      GPU jobs      CPU jobs
+Jobs                              34,662         2,791        31,871
+Mean wait                         4.42 h       54.62 h        0.03 h
+Median wait                       0.00 h       37.14 h        0.00 h
+95th pct wait                    19.42 h      163.09 h        0.00 h
+Max wait                        204.18 h      204.18 h       33.89 h
+Mean turnaround                   9.36 h       62.28 h        4.72 h
+Mean bounded slowdown             173.54       2143.15          1.06
+Median bounded slowdown             1.00          8.98          1.00
+Started immediately                92.7%         20.7%         99.0%
+Backfilled                         66.5%         26.9%         70.0%
+
+Utilization
+  gpu_all                    68.1%
+  cores_all                  31.1%
+  cores_CPU                  48.4%
+  cores_GPU                  33.5%
+  gpu_GPU                    69.1%
+  cores_HYBRID               15.1%
+  gpu_HYBRID                 67.2%
+
+Placement (node type: jobs)
+  gpu_jobs                {'HYBRID': 1452, 'GPU': 1339}
+  cpu_jobs                {'CPU': 29113, 'GPU': 1477, 'HYBRID': 1281}
+  CPU jobs on GPU/hybrid nodes: 8.7%

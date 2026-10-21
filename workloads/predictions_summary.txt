@@ -1,0 +1,11 @@
+Prediction accuracy on the workload (actual vs predicted runtime)
+================================================================
+                jobs   MAE (h)  MedAE (h)  under-pred  fallback  mean conf
+all           34,662      3.02       0.18       51.8%      0.0%      0.293
+HPC2N         31,871      2.62       0.12       50.8%      0.0%      0.309
+MIT            2,791      7.53       4.24       62.7%      0.0%      0.109
+
+Prediction level counts:
+  HPC2N   {1: 31648, 2: 223}
+  MIT     {1: 2791}
+  V2 method: {'enhanced': 31428, 'similar': 443}

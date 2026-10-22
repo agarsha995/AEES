@@ -27,6 +27,8 @@ Metrics
 
 import numpy as np                                # fast maths on whole columns (mean, median, ...)
 
+from energy_sim import J_PER_KWH                  # joules per kWh
+
 TAU = 10.0      # bounded-slowdown threshold (s)
 
 CLASSES = {                                       # the three groups every metric is reported for:
@@ -105,6 +107,26 @@ def compute_metrics(res):                         # all metrics of one simulatio
         est["backfilled_overran_share"] = float((bf["runtime"] > bf["planned_estimate"]).mean()) \
             if len(bf) else 0.0                   # share of backfilled jobs that ran past their estimate
     m["estimates"] = est                          # store them
+
+    e = res.get("energy")                         # energy results (simulator with power model)
+    if e:                                         # only if present:
+        ej = e["energy_j"]                        # energy by kind (J)
+        total = sum(ej.values())                  # total cluster energy (J)
+        node_s = sum(e["state_node_s"].values())  # total node-seconds
+        m["energy"] = {                           # the energy metrics:
+            "power_save": e["power_save"],        # was power saving on?
+            "total_kwh": total / J_PER_KWH,       # total energy of the whole run (kWh)
+            "active_kwh": ej["active"] / J_PER_KWH,          # extra energy of running jobs
+            "awake_base_kwh": ej["awake_base"] / J_PER_KWH,  # base power of awake nodes
+            "boot_kwh": ej["boot"] / J_PER_KWH,   # energy spent waking nodes up
+            "sleep_kwh": ej["sleep"] / J_PER_KWH, # standby energy of sleeping nodes
+            "energy_per_job_kwh": total / J_PER_KWH / max(len(jobs), 1),   # total energy / number of jobs
+            "avg_power_kw": total / makespan / 1000 if makespan > 0 else 0.0,   # average cluster power
+            "sleep_share": e["state_node_s"]["SLEEP"] / node_s if node_s else 0.0,   # share of node time asleep
+            "boots": e["boots"],                  # number of wake-ups
+            "mean_boot_wait_h": float(jobs["boot_wait"].mean() / 3600) if "boot_wait" in jobs else 0.0,
+            "parameters": e["parameters"],        # power values used
+        }                                         # end of the energy metrics
     return m                                      # all metrics
 
 
@@ -160,4 +182,17 @@ def format_metrics(m):                            # turns the metrics into a rea
             lines.append(f"  {'jobs given a reservation':30}{e['reserved_jobs']:8,}")
             lines.append(f"  {'started later than promised':30}{e['reserved_started_late_share']:8.1%}")
             lines.append(f"  {'average lateness (late ones)':30}{e['reserved_mean_delay_h']:8.2f} h")
+    en = m.get("energy")                          # energy results
+    if en:                                        # only if present:
+        lines += ["", f"Energy (power saving {'ON' if en['power_save'] else 'off'})"]   # section title
+        lines.append(f"  {'total energy':30}{en['total_kwh']:10.1f} kWh")
+        lines.append(f"  {'  running jobs (active)':30}{en['active_kwh']:10.1f} kWh")
+        lines.append(f"  {'  awake nodes (base)':30}{en['awake_base_kwh']:10.1f} kWh")
+        lines.append(f"  {'  waking nodes up':30}{en['boot_kwh']:10.1f} kWh")
+        lines.append(f"  {'  sleeping nodes':30}{en['sleep_kwh']:10.1f} kWh")
+        lines.append(f"  {'energy per job':30}{en['energy_per_job_kwh']:10.3f} kWh")
+        lines.append(f"  {'average cluster power':30}{en['avg_power_kw']:10.2f} kW")
+        lines.append(f"  {'node time asleep':30}{en['sleep_share']:10.1%}")
+        lines.append(f"  {'wake-ups':30}{en['boots']:10,}")
+        lines.append(f"  {'mean wait caused by wake-ups':30}{en['mean_boot_wait_h']:10.3f} h")
     return "\n".join(lines)                       # all lines joined into one text

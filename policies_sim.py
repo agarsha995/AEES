@@ -58,6 +58,23 @@ def gpu_ok(job, node):                            # is the node the right TYPE f
     return job["gpu"] == 0 or node.total_gpu > 0  # CPU job: any node; GPU job: node must have GPUs
 
 
+POWER_RANK = {"AWAKE": 0, "BOOT": 1, "SLEEP": 2}   # Slurm order: powered up, powering up, powered down
+
+
+def ordered_nodes(cluster):                       # node order used by first-fit
+    """
+    With power saving on (nodes carry a power_state), awake nodes
+    come first, then booting, then sleeping nodes, as Slurm does
+    ("allocate from powered up nodes first, powering up nodes
+    second and lastly powered down nodes"). Within a state the
+    cluster order is kept. Without power saving: cluster order.
+    """
+    nodes = cluster.nodes                         # all nodes in cluster order
+    if not nodes or not hasattr(nodes[0], "power_state"):   # power saving off:
+        return nodes                              # unchanged order
+    return sorted(nodes, key=lambda n: POWER_RANK[n.power_state])   # stable sort: awake first
+
+
 class FreeView:                                   # a scratch copy of the free resources
     """
     Tracks free resources while a policy plans several starts
@@ -103,7 +120,7 @@ class FCFS(Policy):                               # First Come, First Served
     name = "FCFS"                                 # name shown in the results
 
     def place(self, job, cluster, free):          # choose a node: the first one that fits ("first fit")
-        for node in cluster.nodes:                # go through the nodes in cluster order
+        for node in ordered_nodes(cluster):       # go through the nodes (awake first if power saving)
             if free.can_place(job, node):         # if the job fits on this node ...
                 return node                       # ... take it
         return None                               # no node fits right now
@@ -180,7 +197,7 @@ class EASY(Policy):                               # EASY backfilling
             ends[node.node_id].append((now + self.estimate(j), j["cpu"], j["gpu"]))   # they free later
 
         best = None                               # best reservation found so far
-        for node in cluster.nodes:                # try every node:
+        for node in ordered_nodes(cluster):       # try every node (awake first if power saving):
             if not gpu_ok(head, node) or head["cpu"] > node.total_cpu or head["gpu"] > node.total_gpu:
                 continue                          # skip nodes that can never host the head job
             cpu, gpu = free.cpu[node.node_id], free.gpu[node.node_id]   # what is free right now
@@ -206,7 +223,7 @@ class EASY(Policy):                               # EASY backfilling
         # Step 1: FCFS starts from the head of the queue
         head = None                               # the first job that cannot start (if any)
         for job in queue:                         # jobs in arrival order
-            node = next((n for n in cluster.nodes if free.can_place(job, n)), None)   # first node that fits
+            node = next((n for n in ordered_nodes(cluster) if free.can_place(job, n)), None)   # first node that fits
             if node is None:                      # it does not fit anywhere right now:
                 head = job                        # this is the blocked head job
                 break                             # stop the FCFS part here
@@ -228,7 +245,7 @@ class EASY(Policy):                               # EASY backfilling
                 break                                  # nothing left to fill
             ends_by = now + self.estimate(job) <= shadow   # would it finish before the reserved time?
             chosen = None                         # node chosen for this job (none yet)
-            for node in cluster.nodes:            # try the nodes in cluster order
+            for node in ordered_nodes(cluster):   # try the nodes (awake first if power saving)
                 if not free.can_place(job, node): # does not fit here right now
                     continue                      # try the next node
                 if node is not rnode:             # any node other than the reserved one is fine
@@ -272,9 +289,41 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
 
     name = "AEES-FCFS"                            # name shown in the results
 
-    def __init__(self):                           # create the policy
+    def __init__(self, energy_aware=False, pack=False, energy_first=False):   # create the policy
         from adaptive_scheduler import AdaptiveScheduler   # the user's scheduler (imported, never changed)
+        from policies import adaptive_resource_selection   # the user's ARS policy (imported, never changed)
         self.scheduler = AdaptiveScheduler()      # one scheduler object, reused for every decision
+        self.ars = adaptive_resource_selection    # ARS = 1 - share of the node left free after placing the job
+        self.pack = pack or energy_first          # True: fill the fullest suitable node first (packing)
+        self.energy_first = energy_first          # True: power tier BEFORE the node-type preference
+        self.energy_aware = energy_aware or self.pack   # packing includes the energy-aware power tiers
+        if energy_first:                          # show it in the results
+            self.name = self.name + " + energy-first packing"
+        elif pack:
+            self.name = self.name + " + energy-aware packing"
+        elif energy_aware:
+            self.name = self.name + " + energy-aware"
+
+    def pack_filter(self, job, feasible):         # packing: keep the node(s) that will be fullest
+        if not self.pack or len(feasible) <= 1:   # packing off, or nothing to choose
+            return feasible                       # unchanged
+        fit = {n.node_id: self.ars(job, n) for n in feasible}   # ARS: higher = fuller after placement
+        best = max(fit.values())                  # the fullest result possible
+        return [n for n in feasible if fit[n.node_id] >= best - 1e-9]   # the six-policy score breaks ties
+
+    def power_tier(self, node):                   # lower tier = preferred (only with power saving)
+        state = node.power_state                  # AWAKE, BOOT or SLEEP
+        if state == "AWAKE":                      # awake nodes:
+            if self.energy_aware and not node.running_jobs:   # energy-aware AEES: an EMPTY awake node
+                return 1                          # comes after busy ones, so it can fall asleep
+            return 0                              # busy awake node (or any awake node without energy-awareness)
+        return 2 if state == "BOOT" else 3        # then booting, then sleeping nodes
+
+    def power_filter(self, feasible):             # keep only the best power tier
+        if not feasible or not hasattr(feasible[0], "power_state"):   # power saving off:
+            return feasible                       # unchanged
+        best = min(self.power_tier(n) for n in feasible)              # best tier available
+        return [n for n in feasible if self.power_tier(n) == best]    # AEES scores only these
 
     def candidates(self, job, feasible):          # which feasible nodes AEES may score
         return feasible                           # plain AEES: every feasible node (Option A)
@@ -285,7 +334,13 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
         feasible = self.scheduler.find_feasible_nodes(job, rtype)    # nodes with enough free resources now
         if allowed is not None:                   # backfilling may forbid some nodes (reserved node):
             feasible = [n for n in feasible if n in allowed]         # keep only the allowed ones
-        feasible = self.candidates(job, feasible) # which of them may be scored (all, in plain AEES)
+        if self.energy_first:                     # energy-first: power tier first, then node type
+            feasible = self.power_filter(feasible)   # busy awake nodes of any type first
+            feasible = self.candidates(job, feasible)   # among those, CPU jobs prefer CPU nodes
+        else:                                     # otherwise: node type first, then power tier
+            feasible = self.candidates(job, feasible) # which of them may be scored (all, in plain AEES)
+            feasible = self.power_filter(feasible)    # awake first; energy-aware: busy awake nodes first
+        feasible = self.pack_filter(job, feasible)   # packing: fullest node first (ties: AEES score)
         if not feasible:                          # nothing fits right now
             return None                           # the job has to wait
         with contextlib.redirect_stdout(io.StringIO()):   # select_best_node prints every tie; keep it quiet
@@ -357,15 +412,23 @@ class AEES(EASY):                                 # the full AEES scheduler
 
     MIN_SAMPLES = 20                              # finished jobs needed before the margin is trusted
 
-    def __init__(self, unlimited_estimate, typed=False, quantile=0.90, window=500):   # create AEES
+    def __init__(self, unlimited_estimate, typed=False, quantile=0.90, window=500,
+                 energy_aware=False, pack=False, energy_first=False):   # create AEES
         super().__init__(unlimited_estimate)      # EASY part (reservation logic, unlimited cap)
-        self.placer = AEESFCFSTyped() if typed else AEESFCFS()   # node choice: Option B or Option A
+        self.placer = (AEESFCFSTyped if typed else AEESFCFS)(energy_aware=energy_aware, pack=pack,
+                                                              energy_first=energy_first)   # Option B or A
         self.quantile = quantile                  # safety level, e.g. 0.90
         self.window = window                      # how many recent finished jobs to learn from
         self.ratios = {}                          # source -> recent (actual / predicted) ratios
         self._factor = {}                         # source -> current margin factor (cached)
         option = "B, type preference" if typed else "A"
         self.name = f"AEES (Option {option}, margin q={quantile:.2f}, N={window})"   # name in the results
+        if energy_first:                          # show the energy-aware node choice in the name
+            self.name += " + energy-first packing"
+        elif pack:
+            self.name += " + energy-aware packing"
+        elif energy_aware:
+            self.name += " + energy-aware"
 
     # ---------------- learning the margin ----------------
 

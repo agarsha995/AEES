@@ -1,0 +1,82 @@
+=== WORKLOAD
+AEES evaluation workload
+============================================================
+Cluster capacity from cluster_config.py:
+  GPUs 12, CPU-node cores 320, largest node 240 cores / 4 GPUs
+
+MIT records read              : 287,173
+  after runtime > 0             : 271,160
+  after GPU request > 0         : 201,949
+  after nodes_alloc == 1        : 192,435
+  after cpus_req <= 240         : 192,435
+  after gpu <= 4                : 192,435
+  unlimited timelimit           : 54,533
+  ran past finite timelimit     : 3,512 (kept)
+  repeated job ids renamed      : 40
+
+HPC2N records read            : 202,871
+  after runtime > 0             : 202,871
+  after cpu > 0                 : 202,871
+  after cpu <= 240              : 202,871
+  missing requested time        : 0
+  ran past requested time       : 14,817 (kept)
+  repeated job ids renamed      : 0
+
+--- Workload at 70% target load ---
+MIT weeks 28-29        : 4,909 GPU jobs, 36,529 GPU-h
+HPC2N from week 60     : 55,606 CPU jobs, 38.3 original weeks
+Simulated span         : 181.2 days (25.9 weeks)
+Arrival scale MIT      : x12.94 (stretched)
+Arrival scale HPC2N    : x0.68 (compressed)
+Offered GPU load       : 70.0% of 12 GPUs
+Offered CPU load       : 70.0% of 320 CPU-node cores
+Cores used by GPU jobs : 66.8 on average
+Total jobs             : 60,515
+
+--- Workload at 90% target load ---
+MIT weeks 28-29        : 4,909 GPU jobs, 36,529 GPU-h
+HPC2N from week 60     : 55,606 CPU jobs, 38.3 original weeks
+Simulated span         : 140.9 days (20.1 weeks)
+Arrival scale MIT      : x10.07 (stretched)
+Arrival scale HPC2N    : x0.53 (compressed)
+Offered GPU load       : 90.0% of 12 GPUs
+Offered CPU load       : 90.0% of 320 CPU-node cores
+Cores used by GPU jobs : 85.9 on average
+Total jobs             : 60,515
+
+=== PREDICTIONS
+Prediction accuracy on the workload (actual vs predicted runtime)
+================================================================
+                jobs   MAE (h)  MedAE (h)  under-pred  fallback  mean conf
+all           60,515      2.49       0.13       53.2%      0.0%      0.265
+HPC2N         55,606      2.14       0.12       53.1%      0.0%      0.282
+MIT            4,909      6.40       0.49       54.5%      0.0%      0.072
+
+Prediction level counts:
+  HPC2N   {1: 55482, 2: 112, 4: 12}
+  MIT     {1: 4903, 2: 6}
+  V2 method: {'enhanced': 54252, 'similar': 1354}
+
+=== WINDOW 2, LOAD 70%
+run                      scheduler            power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+---------------------------------------------------------------------------------------------------------------------------------------
+w2_aees_load70           AEES-B                      off          1.79          22.0         188.5        26,651    0.0%            80%
+w2_easy_load70           EASY                        off          1.77          21.8         188.6        26,660    0.0%            43%
+w2_fcfs_load70           FCFS                        off         34.29          30.0         188.6        26,660    0.0%              -
+w2_ps_aees_first_load70  AEES-B energy-first          on          1.71          20.9         188.7        24,470   27.2%            74%
+w2_ps_aees_load70        AEES-B                       on          1.66          20.3         188.6        25,113   14.6%            78%
+w2_ps_aees_pack_load70   AEES-B packing               on          1.86          22.8         188.5        24,986   16.3%            79%
+w2_ps_easy_load70        EASY                         on          1.68          20.6         188.7        24,077   24.1%            44%
+w2_ps_fcfs_load70        FCFS                         on         33.37          29.3         188.6        24,566   20.7%              -
+
+=== WINDOW 2, LOAD 90%
+run                      scheduler            power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+---------------------------------------------------------------------------------------------------------------------------------------
+w2_aees_load90           AEES-B                      off          6.38          78.4         150.2        24,509    0.0%            80%
+w2_easy_load90           EASY                        off          6.59          81.0         150.2        24,511    0.0%            39%
+w2_fcfs_load90           FCFS                        off        196.04         159.4         156.9        24,887    0.0%              -
+w2_ps_aees_first_load90  AEES-B energy-first          on          5.79          71.2         150.3        23,597   18.9%            74%
+w2_ps_aees_load90        AEES-B                       on          7.03          86.4         150.5        23,938    7.7%            76%
+w2_ps_aees_pack_load90   AEES-B packing               on          6.19          76.1         150.9        23,875    9.3%            79%
+w2_ps_easy_load90        EASY                         on          6.29          77.3         150.3        23,359   14.3%            39%
+w2_ps_fcfs_load90        FCFS                         on        204.44         166.6         157.4        24,052   12.4%              -

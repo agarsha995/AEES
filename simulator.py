@@ -49,7 +49,8 @@ import pandas as pd                  # reads and writes CSV tables
 
 from cluster_config import cluster as base_cluster          # the user's 8-node cluster (never modified)
 from metrics import compute_metrics, format_metrics          # computes and prints the results
-from policies_sim import POLICIES, gpu_ok, unlimited_cap     # scheduling policies and helpers
+from policies_sim import POLICIES, gpu_ok, unlimited_cap
+from energy_sim import PowerParams                 # power model of the simulated cluster     # scheduling policies and helpers
 
 
 # ============================================================
@@ -116,7 +117,7 @@ def attach_predictions(jobs, path):               # adds the precomputed predict
 
 class Simulator:                                  # replays one workload with one policy
 
-    def __init__(self, jobs, policy, cluster=None):   # set up a new, empty simulation
+    def __init__(self, jobs, policy, cluster=None, power=None, power_save=False):   # set up a new simulation
         self.jobs = jobs                          # the jobs to replay (sorted by arrival)
         for j in self.jobs:                       # for every job ...
             j.pop("backfilled", None)          # flags from an earlier run must not leak
@@ -124,16 +125,31 @@ class Simulator:                                  # replays one workload with on
         self.policy = policy                      # the scheduling policy (FCFS, EASY, AEES, ...)
         self.cluster = copy.deepcopy(cluster if cluster is not None else base_cluster)  # private copy
         self._reset_nodes()                       # make sure every node starts completely free
+        self.power = power if power is not None else PowerParams()   # power model (energy_sim.py)
+        self.power_save = power_save              # True: idle nodes go to sleep (same rule for every policy)
 
         self.queue = OrderedDict()        # job_id -> job, arrival order
         self.running = {}                 # job_id -> {"job", "node", "start"}
         self.completions = []             # heap of (finish_time, seq, job_id)
+        self.timers = []                          # heap of (time, seq, kind, node_id): sleep checks, boot ends
         self.records = []                         # one result row per finished job
         self.rejected = []                        # ids of jobs too big for every node
         self.now = 0.0                            # the simulation clock, in seconds
         self._seq = 0                             # counter that keeps the heap order stable
         self.busy_core_s = {n.node_id: 0.0 for n in self.cluster.nodes}   # busy core-seconds per node
         self.busy_gpu_s = {n.node_id: 0.0 for n in self.cluster.nodes}    # busy GPU-seconds per node
+        self.energy_j = {k: 0.0 for k in ("active", "awake_base", "boot", "sleep")}   # energy by kind (J)
+        self.state_s = {k: 0.0 for k in ("AWAKE", "BOOT", "SLEEP")}       # node-seconds spent per state
+        self.node_sleep_s = {n.node_id: 0.0 for n in self.cluster.nodes}  # seconds asleep, per node
+        self.node_energy_j = {n.node_id: 0.0 for n in self.cluster.nodes} # energy, per node
+        self.boots = 0                            # how many times a node was woken up
+        self.state = {n.node_id: "AWAKE" for n in self.cluster.nodes}     # power state per node
+        self.boot_end = {}                        # node_id -> time its wake-up finishes
+        self.idle_since = {}                      # node_id -> time it became idle (no jobs)
+        if self.power_save:                       # power saving on:
+            for n in self.cluster.nodes:          # every node starts awake and idle at t = 0
+                n.power_state = "AWAKE"           # visible to the policies (awake nodes first)
+                self._mark_idle(n)                # ... and may go to sleep after the suspend time
 
     def _reset_nodes(self):                       # empties every node of the private cluster copy
         for n in self.cluster.nodes:              # for every node ...
@@ -143,14 +159,54 @@ class Simulator:                                  # replays one workload with on
             n.running_jobs = []                   # no jobs running
             n.status = "IDLE"                     # node is idle
 
+    # ---------------- power states ----------------
+
+    def _set_state(self, node, state):            # changes a node's power state
+        self.state[node.node_id] = state          # remember it
+        if self.power_save:                       # tell the policies (only when power saving is on)
+            node.power_state = state
+
+    def _mark_idle(self, node):                   # a node has just become empty
+        self.idle_since[node.node_id] = self.now  # remember since when
+        self._seq += 1                            # check again after the suspend time
+        heapq.heappush(self.timers, (self.now + self.power.suspend_time, self._seq, "sleep", node.node_id))
+
+    def _timer(self, kind, node_id):              # a sleep check or a finished wake-up
+        node = self._node[node_id]                # the node concerned
+        if kind == "boot":                        # wake-up finished:
+            self._set_state(node, "AWAKE")        # the node is awake; its jobs are running now
+        elif kind == "sleep":                     # sleep check:
+            since = self.idle_since.get(node_id)  # since when it has been empty (None if busy)
+            if (self.state[node_id] == "AWAKE" and not node.running_jobs and since is not None
+                    and self.now - since >= self.power.suspend_time - 1e-9):   # empty long enough?
+                self._set_state(node, "SLEEP")    # power it down
+
     # ---------------- accounting ----------------
 
     def _advance(self, t):                        # moves the clock forward to time t
         dt = t - self.now                         # how much time passes
         if dt > 0:                                # only if time actually moves forward
-            for n in self.cluster.nodes:          # for every node, add the busy time of this interval:
-                self.busy_core_s[n.node_id] += (n.total_cpu - n.available_cpu) * dt   # used cores x time
-                self.busy_gpu_s[n.node_id] += (n.total_gpu - n.available_gpu) * dt    # used GPUs x time
+            p = self.power                        # power parameters
+            for n in self.cluster.nodes:          # for every node, add the busy time and energy of this interval:
+                st = self.state[n.node_id]        # its power state
+                self.state_s[st] += dt            # time spent in this state
+                if st == "SLEEP":                 # sleeping: standby power only
+                    self.energy_j["sleep"] += p.sleep_power * dt
+                    self.node_sleep_s[n.node_id] += dt           # per-node sleep time
+                    self.node_energy_j[n.node_id] += p.sleep_power * dt
+                    continue
+                base = p.base_power(n) * dt       # awake or booting: base power
+                self.node_energy_j[n.node_id] += base            # per-node energy (base part)
+                if st == "BOOT":                  # booting: base power, nothing runs yet
+                    self.energy_j["boot"] += base
+                    continue
+                cores = n.total_cpu - n.available_cpu   # cores in use
+                gpus = n.total_gpu - n.available_gpu    # GPUs in use
+                self.busy_core_s[n.node_id] += cores * dt   # used cores x time
+                self.busy_gpu_s[n.node_id] += gpus * dt     # used GPUs x time
+                self.energy_j["awake_base"] += base         # base power of an awake node
+                self.energy_j["active"] += p.active_power(cores, gpus) * dt   # extra power of running jobs
+                self.node_energy_j[n.node_id] += p.active_power(cores, gpus) * dt   # per-node energy (active)
         self.now = t                              # the clock is now at t
 
     def _fits_empty_node(self, job):              # could this job EVER run on some node?
@@ -164,20 +220,25 @@ class Simulator:                                  # replays one workload with on
         entry["node"].release(entry["job"])       # free its cores and GPUs (Node.release from resource_model)
         if hasattr(self.policy, "on_complete"):   # policies that learn from finished jobs (AEES) ...
             self.policy.on_complete(entry["job"], self.now)   # ... are told about it now
+        if self.power_save and not entry["node"].running_jobs:   # the node is now empty:
+            self._mark_idle(entry["node"])        # it may go to sleep after the suspend time
+        job = entry["job"]                        # the finished job
         self.records.append({                     # store one result row for this job
             "job_id": job_id,                     # which job
-            "source": entry["job"]["source"],     # MIT (GPU) or HPC2N (CPU)
-            "cpu": entry["job"]["cpu"],           # cores it used
-            "gpu": entry["job"]["gpu"],           # GPUs it used
-            "runtime": entry["job"]["runtime"],   # how long it ran
-            "submit_time": entry["job"]["submit_time"],   # when it arrived
-            "start_time": entry["start"],         # when it started
+            "source": job["source"],              # MIT (GPU) or HPC2N (CPU)
+            "cpu": job["cpu"],                    # cores it used
+            "gpu": job["gpu"],                    # GPUs it used
+            "runtime": job["runtime"],            # how long it ran
+            "submit_time": job["submit_time"],    # when it arrived
+            "start_time": entry["start"],         # when it started running (after any wake-up)
             "finish_time": self.now,              # when it finished (= now)
-            "wait_time": entry["start"] - entry["job"]["submit_time"],   # time spent waiting in the queue
+            "wait_time": entry["start"] - job["submit_time"],   # time spent waiting (incl. wake-up)
+            "boot_wait": entry["boot_wait"],      # part of the wait caused by waking a node
             "node_id": entry["node"].node_id,     # node it ran on
             "node_type": entry["node"].node_type, # CPU, GPU or HYBRID
-            "backfilled": bool(entry["job"].get("backfilled", False)),   # did it jump ahead (EASY)?
-            "planned_estimate": entry["job"].get("aees_estimate", entry["job"].get("user_estimate")),   # estimate used
+            "backfilled": bool(job.get("backfilled", False)),   # did it jump ahead (EASY)?
+            "planned_estimate": job.get("aees_estimate", job.get("user_estimate")),   # estimate used
+            "active_energy_j": job["runtime"] * self.power.active_power(job["cpu"], job["gpu"]),   # its extra energy
         })                                        # end of the result row
 
     def _start(self, job, node):                  # starts a job on the chosen node
@@ -186,20 +247,40 @@ class Simulator:                                  # replays one workload with on
                                f"{node.node_id} for job {job['id']}")                # has a bug: stop
         node.allocate(job)                        # take its cores and GPUs (Node.allocate from resource_model)
         del self.queue[job["id"]]                 # it is no longer waiting
-        self.running[job["id"]] = {"job": job, "node": node, "start": self.now}   # it is now running
+        self.idle_since.pop(node.node_id, None)   # the node is no longer empty
+        st = self.state[node.node_id]             # the node's power state
+        if st == "SLEEP":                         # asleep: wake it up first
+            self._set_state(node, "BOOT")         # it is booting now
+            self.boot_end[node.node_id] = self.now + self.power.boot_time   # ready at this time
+            self.boots += 1                       # count the wake-up
+            self._seq += 1                        # schedule the end of the wake-up
+            heapq.heappush(self.timers, (self.boot_end[node.node_id], self._seq, "boot", node.node_id))
+            run_start = self.boot_end[node.node_id]   # the job runs once the node is awake
+        elif st == "BOOT":                        # already waking up:
+            run_start = self.boot_end[node.node_id]   # the job runs once the node is awake
+        else:                                     # awake:
+            run_start = self.now                  # the job runs immediately
+        self.running[job["id"]] = {"job": job, "node": node, "start": run_start,   # it is now running
+                                   "boot_wait": run_start - self.now}            # (or about to)
         self._seq += 1                            # next sequence number for the heap
-        heapq.heappush(self.completions, (self.now + job["runtime"], self._seq, job["id"]))  # schedule its end
+        heapq.heappush(self.completions, (run_start + job["runtime"], self._seq, job["id"]))  # schedule its end
                                                   # (uses the ACTUAL runtime, never the prediction)
 
     # ---------------- main loop ----------------
 
     def run(self):                                # runs the whole simulation
+        self._node = {n.node_id: n for n in self.cluster.nodes}   # look nodes up by id
         jobs, n_jobs, i = self.jobs, len(self.jobs), 0   # job list, number of jobs, next job to arrive
         inf = math.inf                            # "never" (used when no event of a kind is left)
         while i < n_jobs or self.completions:     # repeat while jobs still arrive or still run
             t_arr = jobs[i]["submit_time"] if i < n_jobs else inf            # time of the next arrival
             t_cmp = self.completions[0][0] if self.completions else inf      # time of the next completion
-            self._advance(min(t_arr, t_cmp))      # jump the clock to whichever comes first
+            t_tim = self.timers[0][0] if self.timers else inf                # time of the next timer
+            self._advance(min(t_arr, t_cmp, t_tim))   # jump the clock to whichever comes first
+
+            while self.timers and self.timers[0][0] <= self.now:             # 0) timers due now:
+                _, _, kind, node_id = heapq.heappop(self.timers)             #    wake-ups end,
+                self._timer(kind, node_id)                                   #    idle nodes go to sleep
 
             while self.completions and self.completions[0][0] <= self.now:   # 1) all jobs ending now:
                 _, _, job_id = heapq.heappop(self.completions)               #    take the next one
@@ -232,6 +313,8 @@ class Simulator:                                  # replays one workload with on
             "total_gpu": n.total_gpu,             # GPUs of the node
             "busy_core_s": self.busy_core_s[n.node_id],   # total busy core-seconds
             "busy_gpu_s": self.busy_gpu_s[n.node_id],     # total busy GPU-seconds
+            "asleep_share": self.node_sleep_s[n.node_id] / makespan if makespan > 0 else 0.0,   # time asleep
+            "energy_kwh": self.node_energy_j[n.node_id] / 3.6e6,          # energy of this node
         } for n in self.cluster.nodes]            # ... for every node
         return {                                  # the result dictionary:
             "policy": self.policy.name,           # which policy was used
@@ -240,6 +323,13 @@ class Simulator:                                  # replays one workload with on
             "nodes": pd.DataFrame(nodes),         # table with one row per node
             "rejected": list(self.rejected),      # ids of rejected jobs
             "reservations": dict(getattr(self.policy, "first_shadow", {})),   # first promised start per reserved job
+            "energy": {                           # energy results:
+                "power_save": self.power_save,    # was power saving on?
+                "parameters": self.power.as_dict(),   # the power values used
+                "energy_j": dict(self.energy_j),  # energy by kind (J)
+                "state_node_s": dict(self.state_s),   # node-seconds per power state
+                "boots": self.boots,              # number of wake-ups
+            },                                    # end of the energy results
         }                                         # end of the result dictionary
 
 
@@ -259,11 +349,31 @@ def main():                                       # runs when the file is starte
                     help="AEES: share of recent jobs the safety margin must cover (default 0.90)")
     ap.add_argument("--margin-window", type=int, default=500,       # AEES learning window
                     help="AEES: number of recently finished jobs per source to learn from (default 500)")
+    ap.add_argument("--power-save", action="store_true",          # idle nodes go to sleep (all policies)
+                    help="Power saving: nodes idle for --suspend-time sleep and need --boot-time to wake up")
+    ap.add_argument("--energy-aware", action="store_true",        # AEES only: prefer busy awake nodes
+                    help="AEES only: among awake nodes prefer those already running jobs (needs --power-save)")
+    ap.add_argument("--energy-pack", action="store_true",         # AEES only: energy-aware + packing
+                    help="AEES only: energy-aware tiers plus packing (fullest node first, by ARS); "
+                         "needs --power-save")
+    ap.add_argument("--energy-first", action="store_true",        # AEES only: power tier before node type
+                    help="AEES only: packing, with awake busy nodes of ANY type before waking a node of the "
+                         "preferred type; needs --power-save")
+    for name, default, unit in (("gpu-active-extra", 181.0, "W"), ("gpu-idle", 17.8, "W"),   # power values
+                                ("core-active-extra", 7.5, "W"), ("core-base", 2.5, "W"),     # (defaults =
+                                ("sleep-power", 9.0, "W"), ("suspend-time", 600.0, "s"),      #  main values,
+                                ("boot-time", 600.0, "s")):                                   #  energy_sim.py)
+        ap.add_argument(f"--{name}", type=float, default=default, help=f"power model ({unit})")
     ap.add_argument("--predictions", default=None,                            # optional prediction file
                     help="CSV from predictors_sim.py (needed by prediction-based policies)")
     args = ap.parse_args()                        # read the options typed by the user
 
     jobs = load_workload(args.workload)           # load the jobs
+    energy_opt = args.energy_aware or args.energy_pack or args.energy_first   # any energy-aware option?
+    if energy_opt and not args.power_save:        # only useful with sleeping nodes
+        raise SystemExit("--energy-aware / --energy-pack need --power-save")
+    if energy_opt and not args.policy.startswith("aees"):   # AEES only
+        raise SystemExit("--energy-aware / --energy-pack are only available for the AEES policies")
     if args.policy.startswith("aees") and not args.predictions:   # AEES cannot run without predictions
         raise SystemExit("AEES policies need --predictions workloads/predictions.csv")   # stop with a hint
     if args.predictions:                          # if a prediction file was given ...
@@ -275,12 +385,21 @@ def main():                                       # runs when the file is starte
     elif args.policy in ("aees", "aees-typed"):   # full AEES:
         cap = unlimited_cap(jobs, args.unlimited_cap)            # estimate for jobs without a user estimate
         policy = POLICIES[args.policy](unlimited_estimate=cap, typed=(args.policy == "aees-typed"),
-                                       quantile=args.margin_quantile, window=args.margin_window)
+                                       quantile=args.margin_quantile, window=args.margin_window,
+                                       energy_aware=args.energy_aware, pack=args.energy_pack,
+                                       energy_first=args.energy_first)
+    elif args.policy.startswith("aees"):          # AEES-FCFS variants:
+        policy = POLICIES[args.policy](energy_aware=args.energy_aware, pack=args.energy_pack,
+                                       energy_first=args.energy_first)
     else:                                         # any other policy ...
         policy = POLICIES[args.policy]()          # ... is created without settings
 
     t0 = time.time()                              # start the stopwatch
-    res = Simulator(jobs, policy).run()           # run the simulation
+    power = PowerParams(gpu_active_extra=args.gpu_active_extra, gpu_idle=args.gpu_idle,   # power model
+                        core_active_extra=args.core_active_extra, core_base=args.core_base,
+                        sleep_power=args.sleep_power, suspend_time=args.suspend_time,
+                        boot_time=args.boot_time)
+    res = Simulator(jobs, policy, power=power, power_save=args.power_save).run()   # run the simulation
     elapsed = time.time() - t0                    # how long it took (seconds)
 
     out = Path(args.out)                          # the output folder

@@ -31,7 +31,8 @@ def short_name(m):                                # a short label for a run
         name += "-B"
     elif "Option A" in p:
         name += "-A"
-    for tag, label in (("energy-first packing", " energy-first"), ("energy-aware packing", " packing"),
+    for tag, label in (("cheapest-first", " cheapest-first"), ("size-aware energy-first", " size-aware"),
+                       ("energy-first packing", " energy-first"), ("energy-aware packing", " packing"),
                        ("energy-aware", " energy-aware")):
         if tag in p:
             return name + label
@@ -59,6 +60,9 @@ def main():
             f"{e['sleep_share']:.1%}" if e else "-",         # node time asleep
             f"{est['reserved_started_late_share']:.0%}" if "reserved_started_late_share" in est else "-",
         ])
+    if not rows:                                  # none of the folders has results
+        print("(no results)")                     # say so instead of crashing
+        return
     head = ["run", "scheduler", "power save", "wait all (h)", "wait GPU (h)", "makespan (d)",
             "energy (kWh)", "asleep", "promises late"]
     widths = [max(len(str(r[i])) for r in rows + [head]) for i in range(len(head))]   # column widths

@@ -289,15 +289,26 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
 
     name = "AEES-FCFS"                            # name shown in the results
 
-    def __init__(self, energy_aware=False, pack=False, energy_first=False):   # create the policy
+    def __init__(self, energy_aware=False, pack=False, energy_first=False,
+                 size_aware=False, power=None, cheap_first=False):   # create the policy
         from adaptive_scheduler import AdaptiveScheduler   # the user's scheduler (imported, never changed)
         from policies import adaptive_resource_selection   # the user's ARS policy (imported, never changed)
+        from energy_sim import PowerParams        # the power model (for the base power of each node)
         self.scheduler = AdaptiveScheduler()      # one scheduler object, reused for every decision
         self.ars = adaptive_resource_selection    # ARS = 1 - share of the node left free after placing the job
+        self.cheap_first = cheap_first            # True: ALWAYS keep the node(s) with the lowest base power first
+        size_aware = size_aware or cheap_first    # cheapest-first is a stronger form of size-aware placement
+        self.size_aware = size_aware              # True: if an EMPTY node must be used, take the cheapest one
+        self.power = power if power is not None else PowerParams()   # power values (main values by default)
+        energy_first = energy_first or size_aware # size-aware placement builds on energy-first
         self.pack = pack or energy_first          # True: fill the fullest suitable node first (packing)
         self.energy_first = energy_first          # True: power tier BEFORE the node-type preference
         self.energy_aware = energy_aware or self.pack   # packing includes the energy-aware power tiers
-        if energy_first:                          # show it in the results
+        if cheap_first:                           # show it in the results
+            self.name = self.name + " + cheapest-first energy-first packing"
+        elif size_aware:                          # show it in the results
+            self.name = self.name + " + size-aware energy-first packing"
+        elif energy_first:                        # show it in the results
             self.name = self.name + " + energy-first packing"
         elif pack:
             self.name = self.name + " + energy-aware packing"
@@ -325,6 +336,28 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
         best = min(self.power_tier(n) for n in feasible)              # best tier available
         return [n for n in feasible if self.power_tier(n) == best]    # AEES scores only these
 
+    def size_filter(self, feasible):              # keep the node(s) with the lowest base power
+        """
+        Size-aware: when the job cannot go to a node that is already
+        running jobs, it must use an empty node (awake, waking or
+        asleep). Keeping such a node busy costs its whole base power,
+        so the node with the LOWEST base power is chosen; large nodes
+        such as the hybrid nodes can then stay asleep. Busy nodes are
+        not filtered (their base power is paid anyway).
+        Cheapest-first: the lowest-base-power node is preferred ALSO
+        among busy nodes, so work collects on small nodes and large
+        nodes empty out and can fall asleep.
+        """
+        if not self.size_aware or len(feasible) <= 1:   # option off, or nothing to choose
+            return feasible                       # unchanged
+        if not hasattr(feasible[0], "power_state"):     # power saving off: no sleeping nodes
+            return feasible                       # unchanged
+        if any(n.running_jobs for n in feasible) and not self.cheap_first:   # busy candidates (size-aware):
+            return feasible                       # packing decides among those (unchanged)
+        base = {n.node_id: self.power.base_power(n) for n in feasible}   # base power (W) of every empty node
+        lowest = min(base.values())               # the cheapest empty node(s)
+        return [n for n in feasible if base[n.node_id] <= lowest + 1e-9]   # the six-policy score breaks ties
+
     def candidates(self, job, feasible):          # which feasible nodes AEES may score
         return feasible                           # plain AEES: every feasible node (Option A)
 
@@ -340,6 +373,7 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
         else:                                     # otherwise: node type first, then power tier
             feasible = self.candidates(job, feasible) # which of them may be scored (all, in plain AEES)
             feasible = self.power_filter(feasible)    # awake first; energy-aware: busy awake nodes first
+        feasible = self.size_filter(feasible)     # size-aware: an empty node must be used -> the cheapest one
         feasible = self.pack_filter(job, feasible)   # packing: fullest node first (ties: AEES score)
         if not feasible:                          # nothing fits right now
             return None                           # the job has to wait
@@ -413,17 +447,25 @@ class AEES(EASY):                                 # the full AEES scheduler
     MIN_SAMPLES = 20                              # finished jobs needed before the margin is trusted
 
     def __init__(self, unlimited_estimate, typed=False, quantile=0.90, window=500,
-                 energy_aware=False, pack=False, energy_first=False):   # create AEES
+                 energy_aware=False, pack=False, energy_first=False,
+                 size_aware=False, power=None, cheap_first=False):   # create AEES
         super().__init__(unlimited_estimate)      # EASY part (reservation logic, unlimited cap)
         self.placer = (AEESFCFSTyped if typed else AEESFCFS)(energy_aware=energy_aware, pack=pack,
-                                                              energy_first=energy_first)   # Option B or A
+                                                              energy_first=energy_first,
+                                                              size_aware=size_aware,
+                                                              power=power,
+                                                              cheap_first=cheap_first)   # Option B or A
         self.quantile = quantile                  # safety level, e.g. 0.90
         self.window = window                      # how many recent finished jobs to learn from
         self.ratios = {}                          # source -> recent (actual / predicted) ratios
         self._factor = {}                         # source -> current margin factor (cached)
         option = "B, type preference" if typed else "A"
         self.name = f"AEES (Option {option}, margin q={quantile:.2f}, N={window})"   # name in the results
-        if energy_first:                          # show the energy-aware node choice in the name
+        if cheap_first:                           # show the energy-aware node choice in the name
+            self.name += " + cheapest-first energy-first packing"
+        elif size_aware:
+            self.name += " + size-aware energy-first packing"
+        elif energy_first:
             self.name += " + energy-first packing"
         elif pack:
             self.name += " + energy-aware packing"

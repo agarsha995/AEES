@@ -359,6 +359,12 @@ def main():                                       # runs when the file is starte
     ap.add_argument("--energy-first", action="store_true",        # AEES only: power tier before node type
                     help="AEES only: packing, with awake busy nodes of ANY type before waking a node of the "
                          "preferred type; needs --power-save")
+    ap.add_argument("--energy-size", action="store_true",         # AEES only: energy-first + size-aware
+                    help="AEES only: energy-first packing, and when an empty node must be used, the node "
+                         "with the lowest base power is chosen; needs --power-save")
+    ap.add_argument("--energy-cheap", action="store_true",        # AEES only: cheapest node first, always
+                    help="AEES only: like --energy-size, but the node with the lowest base power is preferred "
+                         "also among busy nodes; needs --power-save")
     for name, default, unit in (("gpu-active-extra", 181.0, "W"), ("gpu-idle", 17.8, "W"),   # power values
                                 ("core-active-extra", 7.5, "W"), ("core-base", 2.5, "W"),     # (defaults =
                                 ("sleep-power", 9.0, "W"), ("suspend-time", 600.0, "s"),      #  main values,
@@ -369,11 +375,15 @@ def main():                                       # runs when the file is starte
     args = ap.parse_args()                        # read the options typed by the user
 
     jobs = load_workload(args.workload)           # load the jobs
-    energy_opt = args.energy_aware or args.energy_pack or args.energy_first   # any energy-aware option?
+    energy_opt = args.energy_aware or args.energy_pack or args.energy_first or args.energy_size or args.energy_cheap   # any energy option?
+    power = PowerParams(gpu_active_extra=args.gpu_active_extra, gpu_idle=args.gpu_idle,   # power model
+                        core_active_extra=args.core_active_extra, core_base=args.core_base,
+                        sleep_power=args.sleep_power, suspend_time=args.suspend_time,
+                        boot_time=args.boot_time)   # (created first: size-aware AEES needs the base powers)
     if energy_opt and not args.power_save:        # only useful with sleeping nodes
-        raise SystemExit("--energy-aware / --energy-pack need --power-save")
+        raise SystemExit("--energy-aware / --energy-pack / --energy-first / --energy-size / --energy-cheap need --power-save")
     if energy_opt and not args.policy.startswith("aees"):   # AEES only
-        raise SystemExit("--energy-aware / --energy-pack are only available for the AEES policies")
+        raise SystemExit("--energy-aware / --energy-pack / --energy-first / --energy-size / --energy-cheap are only available for the AEES policies")
     if args.policy.startswith("aees") and not args.predictions:   # AEES cannot run without predictions
         raise SystemExit("AEES policies need --predictions workloads/predictions.csv")   # stop with a hint
     if args.predictions:                          # if a prediction file was given ...
@@ -387,18 +397,18 @@ def main():                                       # runs when the file is starte
         policy = POLICIES[args.policy](unlimited_estimate=cap, typed=(args.policy == "aees-typed"),
                                        quantile=args.margin_quantile, window=args.margin_window,
                                        energy_aware=args.energy_aware, pack=args.energy_pack,
-                                       energy_first=args.energy_first)
+                                       energy_first=args.energy_first,
+                                       size_aware=args.energy_size, power=power,
+                                       cheap_first=args.energy_cheap)
     elif args.policy.startswith("aees"):          # AEES-FCFS variants:
         policy = POLICIES[args.policy](energy_aware=args.energy_aware, pack=args.energy_pack,
-                                       energy_first=args.energy_first)
+                                       energy_first=args.energy_first,
+                                       size_aware=args.energy_size, power=power,
+                                       cheap_first=args.energy_cheap)
     else:                                         # any other policy ...
         policy = POLICIES[args.policy]()          # ... is created without settings
 
     t0 = time.time()                              # start the stopwatch
-    power = PowerParams(gpu_active_extra=args.gpu_active_extra, gpu_idle=args.gpu_idle,   # power model
-                        core_active_extra=args.core_active_extra, core_base=args.core_base,
-                        sleep_power=args.sleep_power, suspend_time=args.suspend_time,
-                        boot_time=args.boot_time)
     res = Simulator(jobs, policy, power=power, power_save=args.power_save).run()   # run the simulation
     elapsed = time.time() - t0                    # how long it took (seconds)
 

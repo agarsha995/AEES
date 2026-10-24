@@ -1,0 +1,119 @@
+nohup: ignoring input
+=== Part A: size-aware and cheapest-first on windows 1 and 2
+  done results/ps_aees_size_load70
+  done results/ps_aees_cheap_load70
+  done results/w2_ps_aees_size_load70
+  done results/w2_ps_aees_cheap_load70
+  done results/ps_aees_size_load90
+  done results/ps_aees_cheap_load90
+  done results/w2_ps_aees_size_load90
+  done results/w2_ps_aees_cheap_load90
+=== Part B: window w3 (MIT weeks 32-33, HPC2N from week 100)
+  done results/w3_fcfs_load70
+  done results/w3_easy_load70
+  done results/w3_aees_load70
+  done results/w3_ps_fcfs_load70
+  done results/w3_ps_easy_load70
+  done results/w3_ps_aees_load70
+  done results/w3_ps_aees_first_load70
+  done results/w3_ps_aees_size_load70
+  done results/w3_ps_aees_cheap_load70
+  done results/w3_fcfs_load90
+  done results/w3_easy_load90
+  done results/w3_aees_load90
+  done results/w3_ps_fcfs_load90
+  done results/w3_ps_easy_load90
+  done results/w3_ps_aees_load90
+  done results/w3_ps_aees_first_load90
+  done results/w3_ps_aees_size_load90
+  done results/w3_ps_aees_cheap_load90
+=== Part B: window w4 (MIT weeks 36-37, HPC2N from week 135)
+  window w4 could not be built, skipped: HPC2N trace too short for the requested load; lower the load or choose an earlier --hpc2n-start-week
+
+=== WINDOW 1, LOAD 70% (power saving)
+run                          scheduler              power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+---------------------------------------------------------------------------------------------------------------------------------------------
+ps_easy_load70               EASY                           on          3.21          39.6         160.9        17,043   33.3%            12%
+ps_aees_load70               AEES-B                         on          3.26          40.1         160.5        17,868   24.1%            63%
+ps_aees_energy-first_load70  AEES-B energy-first            on          3.14          38.7         160.3        17,551   36.0%            55%
+ps_aees_size_load70          AEES-B size-aware              on          3.19          39.4         160.6        17,622   36.1%            67%
+ps_aees_cheap_load70         AEES-B cheapest-first          on          3.09          38.1         160.2        17,390   32.8%            62%
+
+=== WINDOW 2, LOAD 70% (power saving)
+run                      scheduler              power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+-----------------------------------------------------------------------------------------------------------------------------------------
+w2_ps_easy_load70        EASY                           on          1.68          20.6         188.7        24,077   24.1%            44%
+w2_ps_aees_load70        AEES-B                         on          1.66          20.3         188.6        25,113   14.6%            78%
+w2_ps_aees_first_load70  AEES-B energy-first            on          1.71          20.9         188.7        24,470   27.2%            74%
+w2_ps_aees_size_load70   AEES-B size-aware              on          1.74          21.3         189.0        24,520   28.5%            74%
+w2_ps_aees_cheap_load70  AEES-B cheapest-first          on          1.69          20.7         188.6        23,994   26.3%            76%
+
+=== WINDOW 3, LOAD 70%
+run                      scheduler              power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+-----------------------------------------------------------------------------------------------------------------------------------------
+w3_fcfs_load70           FCFS                          off         29.28          28.2         334.9        39,505    0.0%              -
+w3_easy_load70           EASY                          off          0.80          18.7         334.9        39,505    0.0%            65%
+w3_aees_load70           AEES-B                        off          0.80          18.7         334.9        39,505    0.0%            99%
+w3_ps_fcfs_load70        FCFS                           on         34.08          31.9         334.9        32,730   43.4%              -
+w3_ps_easy_load70        EASY                           on          0.79          18.1         334.9        32,248   44.7%            68%
+w3_ps_aees_load70        AEES-B                         on          0.80          18.4         334.9        33,467   38.7%            99%
+w3_ps_aees_first_load70  AEES-B energy-first            on          0.79          18.1         334.9        32,238   49.3%            98%
+w3_ps_aees_size_load70   AEES-B size-aware              on          0.84          19.4         334.9        32,329   50.2%            99%
+w3_ps_aees_cheap_load70  AEES-B cheapest-first          on          0.79          18.2         334.9        32,168   45.4%            98%
+
+=== WINDOW 1, LOAD 90% (power saving)
+run                          scheduler              power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+---------------------------------------------------------------------------------------------------------------------------------------------
+ps_easy_load90               EASY                           on          4.23          52.3         137.7        16,935   28.3%            10%
+ps_aees_load90               AEES-B                         on          4.19          51.6         138.1        17,346   24.3%            63%
+ps_aees_energy-first_load90  AEES-B energy-first            on          4.04          49.9         137.7        16,789   33.7%            60%
+ps_aees_size_load90          AEES-B size-aware              on          4.14          51.2         137.0        16,966   31.0%            58%
+ps_aees_cheap_load90         AEES-B cheapest-first          on          4.25          52.6         137.0        16,846   29.2%            62%
+
+=== WINDOW 2, LOAD 90% (power saving)
+run                      scheduler              power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+-----------------------------------------------------------------------------------------------------------------------------------------
+w2_ps_easy_load90        EASY                           on          6.29          77.3         150.3        23,359   14.3%            39%
+w2_ps_aees_load90        AEES-B                         on          7.03          86.4         150.5        23,938    7.7%            76%
+w2_ps_aees_first_load90  AEES-B energy-first            on          5.79          71.2         150.3        23,597   18.9%            74%
+w2_ps_aees_size_load90   AEES-B size-aware              on          6.13          75.3         150.9        23,522   21.1%            79%
+w2_ps_aees_cheap_load90  AEES-B cheapest-first          on          6.85          84.2         150.3        23,491   13.2%            78%
+
+=== WINDOW 3, LOAD 90%
+run                      scheduler              power save  wait all (h)  wait GPU (h)  makespan (d)  energy (kWh)  asleep  promises late
+-----------------------------------------------------------------------------------------------------------------------------------------
+w3_fcfs_load90           FCFS                          off         68.80          66.0         311.9        38,216    0.0%              -
+w3_easy_load90           EASY                          off          1.73          40.5         311.9        38,216    0.0%            65%
+w3_aees_load90           AEES-B                        off          1.77          41.5         311.9        38,216    0.0%            98%
+w3_ps_fcfs_load90        FCFS                           on         65.06          62.7         311.9        32,171   43.9%              -
+w3_ps_easy_load90        EASY                           on          1.71          40.0         311.9        31,652   45.7%            67%
+w3_ps_aees_load90        AEES-B                         on          1.75          41.1         311.9        32,389   41.9%            98%
+w3_ps_aees_first_load90  AEES-B energy-first            on          1.68          39.4         311.9        30,587   48.9%            98%
+w3_ps_aees_size_load90   AEES-B size-aware              on          1.99          46.7         311.9        31,700   48.7%            97%
+w3_ps_aees_cheap_load90  AEES-B cheapest-first          on          1.71          39.9         311.9        31,702   47.0%            98%
+
+=== WORKLOAD w3
+--- Workload at 70% target load ---
+MIT weeks 32-33        : 3,226 GPU jobs, 45,000 GPU-h
+HPC2N from week 100    : 74,800 CPU jobs, 52.5 original weeks
+Simulated span         : 223.2 days (31.9 weeks)
+Arrival scale MIT      : x15.94 (stretched)
+Arrival scale HPC2N    : x0.61 (compressed)
+Offered GPU load       : 70.0% of 12 GPUs
+Offered CPU load       : 70.0% of 320 CPU-node cores
+Cores used by GPU jobs : 89.7 on average
+Total jobs             : 78,026
+
+--- Workload at 90% target load ---
+MIT weeks 32-33        : 3,226 GPU jobs, 45,000 GPU-h
+HPC2N from week 100    : 74,800 CPU jobs, 52.5 original weeks
+Simulated span         : 173.6 days (24.8 weeks)
+Arrival scale MIT      : x12.40 (stretched)
+Arrival scale HPC2N    : x0.47 (compressed)
+Offered GPU load       : 90.0% of 12 GPUs
+Offered CPU load       : 90.0% of 320 CPU-node cores
+Cores used by GPU jobs : 115.4 on average
+Total jobs             : 78,026
+
+
+Upload more_results.txt

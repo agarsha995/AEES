@@ -96,6 +96,6 @@
     "workload": "workloads/workload_load90.csv",
     "policy": "AEES (Option B, type preference, margin q=0.90, N=500)",
     "jobs_in_workload": 34662,
-    "wall_clock_s": 13.2
+    "wall_clock_s": 13.3
   }
 }

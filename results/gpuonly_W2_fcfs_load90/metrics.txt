@@ -1,0 +1,48 @@
+Policy: FCFS
+============================================================
+Makespan            : 156.23 days
+Completed / rejected: 60,515 / 0
+Throughput          : 16.14 jobs/h
+
+                                     all      GPU jobs      CPU jobs
+Jobs                              60,515         4,909        55,606
+Mean wait                       196.34 h      160.80 h      199.48 h
+Median wait                     213.04 h      190.46 h      213.37 h
+95th pct wait                   333.31 h      319.54 h      333.79 h
+Max wait                        375.41 h      375.41 h      374.76 h
+Mean turnaround                 199.75 h      167.41 h      202.61 h
+Mean bounded slowdown           21446.86      10552.17      22408.66
+Median bounded slowdown           305.43        125.68        311.27
+Started immediately                 5.7%          4.1%          5.8%
+Backfilled                          0.0%          0.0%          0.0%
+
+Utilization
+  gpu_all                    81.2%
+  cores_all                  39.4%
+  cores_CPU                  39.7%
+  cores_GPU                  48.5%
+  gpu_GPU                    81.9%
+  cores_HYBRID               35.3%
+  gpu_HYBRID                 80.4%
+
+Placement (node type: jobs)
+  gpu_jobs                {'HYBRID': 2554, 'GPU': 2355}
+  cpu_jobs                {'CPU': 29864, 'HYBRID': 17019, 'GPU': 8723}
+  CPU jobs on GPU/hybrid nodes: 46.3%
+
+Runtime estimates and reservations
+  estimate too short                6.3%
+  estimate median error             0.47 h
+  backfilled jobs that overran      0.0%
+
+Energy (power saving off)
+  total energy                     24768.4 kWh
+    running jobs (active)          16018.5 kWh
+    awake nodes (base)              8749.9 kWh
+    waking nodes up                    0.0 kWh
+    sleeping nodes                     0.0 kWh
+  energy per job                     0.409 kWh
+  average cluster power               6.61 kW
+  node time asleep                    0.0%
+  wake-ups                               0
+  mean wait caused by wake-ups       0.000 h

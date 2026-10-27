@@ -49,18 +49,27 @@ def load(run):                                    # mean wait (h) and total ener
     return m["all"]["wait_mean_s"] / 3600, m["energy"]["total_kwh"]
 
 
-def final():                                      # the final comparison table
+def final():                                      # the final comparison table (all windows that exist)
     cases = [("Window 1, 70%", "results/ps_easy_load70", "results/ps_aees_energy-first_load70"),
              ("Window 1, 90%", "results/ps_easy_load90", "results/ps_aees_energy-first_load90"),
              ("Window 2, 70%", "results/w2_ps_easy_load70", "results/w2_ps_aees_first_load70"),
-             ("Window 2, 90%", "results/w2_ps_easy_load90", "results/w2_ps_aees_first_load90")]
+             ("Window 2, 90%", "results/w2_ps_easy_load90", "results/w2_ps_aees_first_load90"),
+             ("Window 3, 70%", "results/w3_ps_easy_load70", "results/w3_ps_aees_first_load70"),
+             ("Window 3, 90%", "results/w3_ps_easy_load90", "results/w3_ps_aees_first_load90")]   # 6 cases
     print(f"{'case':16}{'wait EASY':>11}{'wait AEES':>11}{'change':>9}"
-          f"{'kWh EASY':>11}{'kWh AEES':>11}{'change':>9}")
-    for label, e, a in cases:
-        we, ee = load(e)                          # EASY
-        wa, ea = load(a)                          # AEES energy-first
+          f"{'kWh EASY':>11}{'kWh AEES':>11}{'change':>9}")   # table head
+    dw, de = [], []                               # changes of every case (for the mean)
+    for label, e, a in cases:                     # every case
+        if not (Path(e) / "metrics.json").exists() or not (Path(a) / "metrics.json").exists():
+            continue                              # this window was not run: skip it
+        we, ee = load(e)                          # EASY: wait (h) and energy (kWh)
+        wa, ea = load(a)                          # AEES energy-first: wait (h) and energy (kWh)
+        dw.append(wa / we - 1)                    # change in waiting time
+        de.append(ea / ee - 1)                    # change in energy
         print(f"{label:16}{we:>9.2f} h{wa:>9.2f} h{(wa / we - 1):>+9.1%}"
-              f"{ee:>11,.0f}{ea:>11,.0f}{(ea / ee - 1):>+9.1%}")
+              f"{ee:>11,.0f}{ea:>11,.0f}{(ea / ee - 1):>+9.1%}")   # one row
+    if dw:                                        # at least one case was shown
+        print(f"{'Mean':16}{'':>22}{sum(dw) / len(dw):>+9.1%}{'':>22}{sum(de) / len(de):>+9.1%}")   # mean
     print("\n(negative change = AEES better than EASY)")
 
 

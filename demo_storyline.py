@@ -7,7 +7,8 @@ Purpose:
     Step-by-step demo: shows only the output of each step
     (saved results, and live simulator runs at steps 6 and 8).
 
-Usage (inside the AEES folder, after window 1 and window 2 runs):
+Usage (inside the AEES folder, after the runs of windows 1-3,
+       metrics_table.txt and gpu_only_results.txt):
     python3 demo_storyline.py              press Enter for the next step
     python3 demo_storyline.py --nopause    run all steps without stopping
     python3 demo_storyline.py --from 6     start at step 6
@@ -81,7 +82,7 @@ def grep(pattern_words, path):                    # show lines of a text file th
 
 
 # ------------------------------------------------------------
-# The ten steps, each one a function (only output, no explanation)
+# The twelve steps, each one a function (only output, no explanation)
 # ------------------------------------------------------------
 
 W90 = "workloads/workload_load90.csv"             # window 1 workload, 90% load
@@ -136,31 +137,61 @@ def step8():                                      # the fix, live
     run("python3", "compare.py", "results/demo_easy", "results/demo_aees", "results/demo_first")
 
 
-def step9():                                      # second window
-    title("STEP 9  Window 2 (90% load, power saving on)")
+def show_part(path, start, stop):                 # show a text file from the line with 'start' to 'stop'
+    print(f"\n   $ show {path}\n")             # what is being shown
+    try:
+        lines = open(path).read().splitlines()   # all lines of the file
+    except FileNotFoundError:                     # result file not there yet
+        sys.exit(f"   Stopped: {path} not found. Run the script that makes it first.")
+    inside = False                                # not yet in the wanted part
+    for line in lines:                            # line by line
+        if start in line:                         # the wanted part begins
+            inside = True
+        elif inside and stop and stop in line:    # the wanted part ends
+            break
+        if inside:                                # inside the wanted part
+            print(line)                           # print it
+
+
+def step9():                                      # windows 2 and 3
+    title("STEP 9  Independent checks: windows 2 and 3 (90% load, power saving on)")
     run("python3", "compare.py", "results/w2_ps_easy_load90", "results/w2_ps_aees_load90",
-        "results/w2_ps_aees_pack_load90", "results/w2_ps_aees_first_load90")
+        "results/w2_ps_aees_first_load90")       # window 2
+    run("python3", "compare.py", "results/w3_ps_easy_load90", "results/w3_ps_aees_load90",
+        "results/w3_ps_aees_first_load90")       # window 3
 
 
-def step10():                                     # final result
-    title("STEP 10  Final: AEES energy-first vs EASY")
+def step10():                                     # all six metrics
+    title("STEP 10  All six metrics, three windows, two loads")
+    show_part("metrics_table.txt", "Case", "=== Raw")   # the main table of metrics_table.txt
+
+
+def step11():                                     # three job types
+    title("STEP 11  All three job types: CPU, GPU-only, CPU+GPU")
+    show_part("gpu_only_results.txt", "Job counts", "=== W1, 70%")   # how many jobs of each type
+    show_part("gpu_only_results.txt", "=== W1, 90%", "=== W2, 70%")  # one case in detail
+
+
+def step12():                                     # final result
+    title("STEP 12  Final: AEES energy-first vs EASY")
     run("python3", "story_tables.py", "final")
     print()                                       # empty line at the end
 
 
-STEPS = [step1, step2, step3, step4, step5, step6, step7, step8, step9, step10]   # in story order
+STEPS = [step1, step2, step3, step4, step5, step6, step7, step8, step9, step10,
+         step11, step12]                          # in story order
 
 
 def main():
     global NOPAUSE                                # changes the setting used by pause()
     ap = argparse.ArgumentParser(description="AEES step-by-step demo")   # the options
     ap.add_argument("--nopause", action="store_true", help="do not wait for Enter")
-    ap.add_argument("--from", dest="start", type=int, default=1, help="start at this step (1-10)")
+    ap.add_argument("--from", dest="start", type=int, default=1, help="start at this step (1-12)")
     a = ap.parse_args()                           # read the options
     NOPAUSE = a.nopause                           # remember the choice
     if a.start in (7, 8):                         # steps 7 and 8 use the runs of step 6
         print("   Note: steps 7 and 8 need results/demo_easy and results/demo_aees from step 6.")
-    for n, step in enumerate(STEPS, start=1):     # go through the steps, numbered 1-10
+    for n, step in enumerate(STEPS, start=1):     # go through the steps, numbered 1-12
         if n < a.start:                           # skip steps before the chosen start
             continue
         step()                                    # show this step

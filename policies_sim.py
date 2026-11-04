@@ -290,7 +290,7 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
     name = "AEES-FCFS"                            # name shown in the results
 
     def __init__(self, energy_aware=False, pack=False, energy_first=False,
-                 size_aware=False, power=None, cheap_first=False):   # create the policy
+                 size_aware=False, power=None, cheap_first=False, eco_pack=False):   # create the policy
         from adaptive_scheduler import AdaptiveScheduler   # the user's scheduler (imported, never changed)
         from policies import adaptive_resource_selection   # the user's ARS policy (imported, never changed)
         from energy_sim import PowerParams        # the power model (for the base power of each node)
@@ -300,11 +300,14 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
         size_aware = size_aware or cheap_first    # cheapest-first is a stronger form of size-aware placement
         self.size_aware = size_aware              # True: if an EMPTY node must be used, take the cheapest one
         self.power = power if power is not None else PowerParams()   # power values (main values by default)
-        energy_first = energy_first or size_aware # size-aware placement builds on energy-first
+        self.eco_pack = eco_pack                  # True: "fullest" counts free cores AND free GPUs (EcoSched-style)
+        energy_first = energy_first or size_aware or eco_pack   # size-aware and eco packing build on energy-first
         self.pack = pack or energy_first          # True: fill the fullest suitable node first (packing)
         self.energy_first = energy_first          # True: power tier BEFORE the node-type preference
         self.energy_aware = energy_aware or self.pack   # packing includes the energy-aware power tiers
-        if cheap_first:                           # show it in the results
+        if eco_pack:                              # show it in the results
+            self.name = self.name + " + EcoSched-style energy-first packing"
+        elif cheap_first:                         # show it in the results
             self.name = self.name + " + cheapest-first energy-first packing"
         elif size_aware:                          # show it in the results
             self.name = self.name + " + size-aware energy-first packing"
@@ -318,9 +321,18 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
     def pack_filter(self, job, feasible):         # packing: keep the node(s) that will be fullest
         if not self.pack or len(feasible) <= 1:   # packing off, or nothing to choose
             return feasible                       # unchanged
-        fit = {n.node_id: self.ars(job, n) for n in feasible}   # ARS: higher = fuller after placement
+        if self.eco_pack:                         # EcoSched-style: free cores AND free GPUs count
+            fit = {n.node_id: -self.free_share(job, n) for n in feasible}   # higher = fuller after placement
+        else:                                     # default: the share of the resource the job uses
+            fit = {n.node_id: self.ars(job, n) for n in feasible}   # ARS: higher = fuller after placement
         best = max(fit.values())                  # the fullest result possible
         return [n for n in feasible if fit[n.node_id] >= best - 1e-9]   # the six-policy score breaks ties
+
+    @staticmethod
+    def free_share(job, node):                    # free cores share + free GPU share left after placement
+        c = (node.available_cpu - job["cpu"]) / node.total_cpu   # share of cores left free
+        g = (node.available_gpu - job["gpu"]) / node.total_gpu if node.total_gpu else 0.0   # share of GPUs left free
+        return c + g                              # smaller = fuller (a CPU job on a GPU node keeps g high)
 
     def power_tier(self, node):                   # lower tier = preferred (only with power saving)
         state = node.power_state                  # AWAKE, BOOT or SLEEP
@@ -448,20 +460,23 @@ class AEES(EASY):                                 # the full AEES scheduler
 
     def __init__(self, unlimited_estimate, typed=False, quantile=0.90, window=500,
                  energy_aware=False, pack=False, energy_first=False,
-                 size_aware=False, power=None, cheap_first=False):   # create AEES
+                 size_aware=False, power=None, cheap_first=False, eco_pack=False):   # create AEES
         super().__init__(unlimited_estimate)      # EASY part (reservation logic, unlimited cap)
         self.placer = (AEESFCFSTyped if typed else AEESFCFS)(energy_aware=energy_aware, pack=pack,
                                                               energy_first=energy_first,
                                                               size_aware=size_aware,
                                                               power=power,
-                                                              cheap_first=cheap_first)   # Option B or A
+                                                              cheap_first=cheap_first,
+                                                              eco_pack=eco_pack)   # Option B or A
         self.quantile = quantile                  # safety level, e.g. 0.90
         self.window = window                      # how many recent finished jobs to learn from
         self.ratios = {}                          # source -> recent (actual / predicted) ratios
         self._factor = {}                         # source -> current margin factor (cached)
         option = "B, type preference" if typed else "A"
         self.name = f"AEES (Option {option}, margin q={quantile:.2f}, N={window})"   # name in the results
-        if cheap_first:                           # show the energy-aware node choice in the name
+        if eco_pack:                              # show the energy-aware node choice in the name
+            self.name += " + EcoSched-style energy-first packing"
+        elif cheap_first:                         # (one label per option)
             self.name += " + cheapest-first energy-first packing"
         elif size_aware:
             self.name += " + size-aware energy-first packing"

@@ -51,6 +51,7 @@ from cluster_config import cluster as base_cluster          # the user's 8-node 
 from metrics import compute_metrics, format_metrics          # computes and prints the results
 from policies_sim import POLICIES, gpu_ok, unlimited_cap
 from energy_sim import PowerParams                 # power model of the simulated cluster     # scheduling policies and helpers
+from baselines_sim import BASELINES               # UARP-, ASA- and EcoSched-style comparison policies
 
 
 # ============================================================
@@ -237,7 +238,9 @@ class Simulator:                                  # replays one workload with on
             "node_id": entry["node"].node_id,     # node it ran on
             "node_type": entry["node"].node_type, # CPU, GPU or HYBRID
             "backfilled": bool(job.get("backfilled", False)),   # did it jump ahead (EASY)?
-            "planned_estimate": job.get("aees_estimate", job.get("user_estimate")),   # estimate used
+            "planned_estimate": (job["aees_estimate"] if job.get("aees_estimate") is not None   # estimate used:
+                                 else self.policy.estimate(job) if hasattr(self.policy, "estimate")   # EASY: user limit or cap
+                                 else job.get("user_estimate")),   # FCFS: the user's limit (not used for planning)
             "active_energy_j": job["runtime"] * self.power.active_power(job["cpu"], job["gpu"]),   # its extra energy
         })                                        # end of the result row
 
@@ -340,7 +343,7 @@ class Simulator:                                  # replays one workload with on
 def main():                                       # runs when the file is started from the terminal
     ap = argparse.ArgumentParser(description="Run the AEES scheduling simulator.")   # option parser
     ap.add_argument("--workload", required=True)  # workload CSV to replay (required)
-    ap.add_argument("--policy", default="fcfs", choices=sorted(POLICIES))   # which policy to use
+    ap.add_argument("--policy", default="fcfs", choices=sorted(list(POLICIES) + list(BASELINES)))   # which policy to use
     ap.add_argument("--out", required=True)       # folder where the results are written (required)
     ap.add_argument("--unlimited-cap", default="max",                          # EASY only: estimate for
                     help="EASY: estimate for jobs without a user estimate: "  # jobs that have no
@@ -365,6 +368,8 @@ def main():                                       # runs when the file is starte
     ap.add_argument("--energy-cheap", action="store_true",        # AEES only: cheapest node first, always
                     help="AEES only: like --energy-size, but the node with the lowest base power is preferred "
                          "also among busy nodes; needs --power-save")
+    ap.add_argument("--energy-eco", action="store_true",          # AEES only: EcoSched-style packing
+                    help="AEES: energy-first, 'fullest' counts free cores and GPUs (needs --power-save)")
     for name, default, unit in (("gpu-active-extra", 181.0, "W"), ("gpu-idle", 17.8, "W"),   # power values
                                 ("core-active-extra", 7.5, "W"), ("core-base", 2.5, "W"),     # (defaults =
                                 ("sleep-power", 9.0, "W"), ("suspend-time", 600.0, "s"),      #  main values,
@@ -375,7 +380,7 @@ def main():                                       # runs when the file is starte
     args = ap.parse_args()                        # read the options typed by the user
 
     jobs = load_workload(args.workload)           # load the jobs
-    energy_opt = args.energy_aware or args.energy_pack or args.energy_first or args.energy_size or args.energy_cheap   # any energy option?
+    energy_opt = args.energy_aware or args.energy_pack or args.energy_first or args.energy_size or args.energy_cheap or args.energy_eco   # any energy option?
     power = PowerParams(gpu_active_extra=args.gpu_active_extra, gpu_idle=args.gpu_idle,   # power model
                         core_active_extra=args.core_active_extra, core_base=args.core_base,
                         sleep_power=args.sleep_power, suspend_time=args.suspend_time,
@@ -384,6 +389,8 @@ def main():                                       # runs when the file is starte
         raise SystemExit("--energy-aware / --energy-pack / --energy-first / --energy-size / --energy-cheap need --power-save")
     if energy_opt and not args.policy.startswith("aees"):   # AEES only
         raise SystemExit("--energy-aware / --energy-pack / --energy-first / --energy-size / --energy-cheap are only available for the AEES policies")
+    if args.policy in ("uarp-style", "asa-style") and not args.predictions:   # these need predictions too
+        raise SystemExit(f"{args.policy} needs --predictions workloads/predictions.csv")   # stop with a hint
     if args.policy.startswith("aees") and not args.predictions:   # AEES cannot run without predictions
         raise SystemExit("AEES policies need --predictions workloads/predictions.csv")   # stop with a hint
     if args.predictions:                          # if a prediction file was given ...
@@ -392,6 +399,9 @@ def main():                                       # runs when the file is starte
         cap = unlimited_cap(jobs, args.unlimited_cap)            # turn "max" or "7d" into seconds
         policy = POLICIES["easy"](unlimited_estimate=cap)        # create the EASY policy
         policy.name = f"EASY (unlimited cap {args.unlimited_cap} = {cap / 86400:.1f} days)"  # label
+    elif args.policy in BASELINES:                # UARP-, ASA- or EcoSched-style comparison policy:
+        cap = unlimited_cap(jobs, args.unlimited_cap)            # estimate for jobs without a user estimate
+        policy = BASELINES[args.policy](unlimited_estimate=cap)  # create it
     elif args.policy in ("aees", "aees-typed"):   # full AEES:
         cap = unlimited_cap(jobs, args.unlimited_cap)            # estimate for jobs without a user estimate
         policy = POLICIES[args.policy](unlimited_estimate=cap, typed=(args.policy == "aees-typed"),
@@ -399,12 +409,12 @@ def main():                                       # runs when the file is starte
                                        energy_aware=args.energy_aware, pack=args.energy_pack,
                                        energy_first=args.energy_first,
                                        size_aware=args.energy_size, power=power,
-                                       cheap_first=args.energy_cheap)
+                                       cheap_first=args.energy_cheap, eco_pack=args.energy_eco)
     elif args.policy.startswith("aees"):          # AEES-FCFS variants:
         policy = POLICIES[args.policy](energy_aware=args.energy_aware, pack=args.energy_pack,
                                        energy_first=args.energy_first,
                                        size_aware=args.energy_size, power=power,
-                                       cheap_first=args.energy_cheap)
+                                       cheap_first=args.energy_cheap, eco_pack=args.energy_eco)
     else:                                         # any other policy ...
         policy = POLICIES[args.policy]()          # ... is created without settings
 

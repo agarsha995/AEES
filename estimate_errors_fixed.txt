@@ -1,0 +1,34 @@
+Runtime estimates on the same jobs for every scheduler (missing estimate = 7-day cap)
+
+--- Median error of the planned estimate (h)
+  EASY                      0.50      0.50      0.50      0.50      0.77      0.77
+  AEES energy-first         0.25      0.25      0.20      0.20      0.53      0.50
+  UARP-style                0.50      0.50      0.50      0.50      0.77      0.77
+  ASA-style                 0.24      0.24      0.17      0.17      0.53      0.53
+  EcoSched-style            0.50      0.50      0.50      0.50      0.77      0.77
+  AEES eco-packing          0.25      0.25      0.20      0.20      0.53      0.50
+
+--- Change of the median error compared with EASY (%)
+  AEES energy-first       -50.3%    -50.0%    -59.9%    -60.8%    -31.6%    -35.3%   mean -48.0%
+  UARP-style               +0.0%     +0.0%     +0.0%     +0.0%     -0.1%     -0.1%   mean -0.0%
+  ASA-style               -52.0%    -51.7%    -66.6%    -66.6%    -31.2%    -31.4%   mean -49.9%
+  EcoSched-style           +0.0%     +0.0%     +0.0%     +0.0%     +0.0%     +0.0%   mean +0.0%
+  AEES eco-packing        -50.3%    -50.2%    -59.9%    -60.9%    -31.6%    -35.3%   mean -48.0%
+
+--- Share of jobs that ran longer than planned (%)
+  EASY                      9.4%      9.4%      6.0%      6.0%      5.0%      5.0%
+  AEES energy-first        16.7%     16.7%     15.3%     15.3%     14.8%     14.9%
+  UARP-style               10.4%     10.4%      6.5%      6.5%      5.1%      5.1%
+  ASA-style                30.8%     30.8%     26.4%     26.4%     30.3%     30.3%
+  EcoSched-style            9.4%      9.4%      6.0%      6.0%      5.0%      5.0%
+  AEES eco-packing         16.7%     16.6%     15.3%     15.3%     14.8%     14.9%
+
+--- Jobs whose estimate was missing in jobs.csv (counted with the 7-day cap)
+  EASY                      1188      1188      2785      2785      1864      1864
+  AEES energy-first            0         0         0         0         0         0
+  UARP-style                   0         0         0         0         0         0
+  ASA-style                    0         0         0         0         0         0
+  EcoSched-style               0         0         0         0         0         0
+  AEES eco-packing             0         0         0         0         0         0
+
+Cases: W1, 70%, W1, 90%, W2, 70%, W2, 90%, W3, 70%, W3, 90%

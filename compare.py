@@ -24,6 +24,9 @@ def short_name(m):                                # a short label for a run
         return "EASY"
     if p.startswith("FCFS"):
         return "FCFS"
+    for tag in ("UARP-style", "ASA-style", "EcoSched-style"):   # the comparison policies
+        if p.startswith(tag):                     # this run used one of them
+            return tag                            # its name is the label
     if p.startswith("AEES-FCFS"):                 # AEES node choice with FCFS order
         return "AEES-FCFS B" if "type preference" in p else "AEES-FCFS A"
     name = "AEES"                                 # full AEES (Option A/B, margin, energy options)

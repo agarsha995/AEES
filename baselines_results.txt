@@ -1,0 +1,68 @@
+Comparison with EASY (power saving on for all). Change in % compared with EASY;
+negative = lower than EASY. 'mean' = mean over the six cases.
+
+--- Mean waiting time
+  AEES energy-first        -2.3%     -4.5%     +1.3%     -7.9%     -0.2%     -1.8%   mean -2.6%
+  UARP-style               -1.6%     +6.2%     +3.1%     +1.2%     +0.1%     +3.8%   mean +2.1%
+  ASA-style                -9.1%     -4.0%     -5.0%     -4.4%     +9.3%     -2.6%   mean -2.6%
+  EcoSched-style           -5.7%     -0.2%     +0.6%     +5.5%     +8.3%     -1.2%   mean +1.2%
+  AEES eco-packing         -2.1%     +0.1%     -4.0%     +4.5%     +3.5%     +8.3%   mean +1.7%
+
+--- Mean waiting time, GPU jobs
+  AEES energy-first        -2.3%     -4.6%     +1.3%     -8.0%     -0.3%     -1.7%   mean -2.6%
+  UARP-style               -1.5%     +6.1%     +3.2%     +1.2%     +0.1%     +4.0%   mean +2.2%
+  ASA-style                -9.1%     -4.1%     -5.0%     -4.4%     +9.6%     -2.7%   mean -2.6%
+  EcoSched-style           -5.7%     -0.3%     +0.7%     +5.5%     +8.6%     -1.4%   mean +1.2%
+  AEES eco-packing         -2.1%     +0.1%     -4.0%     +4.4%     +3.5%     +8.8%   mean +1.8%
+
+--- Mean bounded slowdown
+  AEES energy-first       -16.4%     -3.2%     +4.4%     -9.9%     -5.4%     -2.2%   mean -5.4%
+  UARP-style               -8.9%     +3.3%     +4.1%     +8.1%     -6.0%     +6.3%   mean +1.1%
+  ASA-style               -20.8%     +1.1%     -2.3%     +0.3%     +8.7%     -4.8%   mean -3.0%
+  EcoSched-style          -20.2%     -0.6%     +2.5%     +7.7%     +2.5%     +3.3%   mean -0.8%
+  AEES eco-packing        -17.2%     -3.9%     -0.7%     +7.1%     -1.7%     +8.0%   mean -1.4%
+
+--- Total energy
+  AEES energy-first        +3.0%     -0.9%     +1.6%     +1.0%     -0.0%     -3.4%   mean +0.2%
+  UARP-style               -0.2%     +0.4%     -0.2%     +0.2%     +0.1%     +0.1%   mean +0.1%
+  ASA-style                +1.9%     +0.2%     +0.3%     +0.0%     -0.0%     +0.1%   mean +0.4%
+  EcoSched-style           +0.1%     -2.2%     -0.4%     -2.2%     -1.6%     -1.3%   mean -1.3%
+  AEES eco-packing         +2.4%     -1.3%     +1.6%     +0.8%     -0.4%     +0.0%   mean +0.5%
+
+--- Energy-delay product
+  AEES energy-first        +2.6%     -0.9%     +1.6%     +1.0%     -0.0%     -3.4%   mean +0.2%
+  UARP-style               -0.5%     -1.6%     -0.2%     +0.2%     +0.1%     +0.1%   mean -0.3%
+  ASA-style                +1.3%     +0.1%     +0.3%     -0.1%     -0.0%     +0.1%   mean +0.3%
+  EcoSched-style           -0.4%     -3.8%     -0.4%     -2.2%     -1.6%     -1.3%   mean -1.6%
+  AEES eco-packing         +2.0%     -1.1%     +1.4%     +0.8%     -0.4%     +0.0%   mean +0.4%
+
+--- Median error of runtime estimates
+  AEES energy-first       -50.0%    -49.7%    -57.5%    -58.3%    -10.4%    -15.3%   mean -40.2%
+  UARP-style               +0.6%     +0.6%     +6.2%     +6.2%    +30.8%    +30.8%   mean +12.5%
+  ASA-style               -51.8%    -51.4%    -64.5%    -64.6%     -9.9%    -10.2%   mean -42.1%
+  EcoSched-style           +0.6%     +0.6%     +6.2%     +6.2%    +31.0%    +31.0%   mean +12.6%
+  AEES eco-packing        -50.0%    -49.9%    -57.4%    -58.5%    -10.4%    -15.2%   mean -40.2%
+
+--- Makespan
+  AEES energy-first        -0.3%     -0.0%     -0.0%     +0.0%     +0.0%     +0.0%   mean -0.1%
+  UARP-style               -0.3%     -2.0%     -0.1%     -0.1%     +0.0%     +0.0%   mean -0.4%
+  ASA-style                -0.6%     -0.1%     +0.0%     -0.1%     +0.0%     +0.0%   mean -0.1%
+  EcoSched-style           -0.5%     -1.6%     +0.1%     -0.1%     +0.0%     +0.0%   mean -0.4%
+  AEES eco-packing         -0.4%     +0.2%     -0.1%     -0.1%     +0.0%     +0.0%   mean -0.1%
+
+--- Throughput (higher is better)
+  AEES energy-first        +0.3%     +0.0%     +0.0%     -0.0%     +0.0%     +0.0%   mean +0.1%
+  UARP-style               +0.3%     +2.0%     +0.1%     +0.1%     +0.0%     +0.0%   mean +0.4%
+  ASA-style                +0.6%     +0.1%     -0.0%     +0.1%     +0.0%     +0.0%   mean +0.1%
+  EcoSched-style           +0.5%     +1.6%     -0.1%     +0.1%     +0.0%     +0.0%   mean +0.4%
+  AEES eco-packing         +0.4%     -0.2%     +0.1%     +0.1%     +0.0%     +0.0%   mean +0.1%
+
+--- Reserved jobs that started later than promised (%, absolute)
+  EASY                     12.4%      9.7%     43.9%     39.1%     67.8%     67.3%
+  AEES energy-first        54.9%     59.5%     74.2%     74.2%     97.6%     97.5%
+  UARP-style               56.0%     64.5%     65.5%     69.1%     91.1%     89.5%
+  ASA-style                94.1%     97.3%     97.3%     99.1%     99.8%     99.8%
+  EcoSched-style           14.5%      6.7%     42.5%     39.2%     69.1%     70.4%
+  AEES eco-packing         53.5%     61.2%     77.1%     80.3%     98.0%     97.6%
+
+Cases: W1, 70%, W1, 90%, W2, 70%, W2, 90%, W3, 70%, W3, 90%

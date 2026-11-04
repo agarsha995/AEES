@@ -1,0 +1,63 @@
+=== A  Margin test: AEES energy-first with three margins (change vs EASY, power saving on)
+
+--- Mean waiting time
+  AEES, raw prediction (x1.0)       -0.3%    -7.1%    +6.3%    -7.0%    +3.1%    +3.5%   mean -0.3%
+  AEES, fixed margin (x1.5)         -3.7%    -4.7%   +12.6%    -4.0%    +1.2%    +1.3%   mean +0.4%
+  AEES, adaptive margin             -2.3%    -4.5%    +1.3%    -7.9%    -0.2%    -1.8%   mean -2.6%
+
+--- Mean bounded slowdown
+  AEES, raw prediction (x1.0)       +1.0%    -4.3%   +11.0%    +9.9%   -11.9%    +2.3%   mean +1.3%
+  AEES, fixed margin (x1.5)         -5.1%    -4.3%   +13.7%    +1.2%    -5.9%    +3.6%   mean +0.5%
+  AEES, adaptive margin            -16.4%    -3.2%    +4.4%    -9.9%    -5.4%    -2.2%   mean -5.4%
+
+--- Total energy
+  AEES, raw prediction (x1.0)       +1.6%    +1.0%    +1.5%    +0.6%    -0.4%    +0.3%   mean +0.8%
+  AEES, fixed margin (x1.5)         +3.0%    -0.3%    +1.3%    +0.7%    -3.2%    -2.4%   mean -0.2%
+  AEES, adaptive margin             +3.0%    -0.9%    +1.6%    +1.0%    -0.0%    -3.4%   mean +0.2%
+
+--- Jobs running longer than planned (%) / median estimate error (h), same jobs for all
+  EASY                             9.4% / 0.50h   9.4% / 0.50h   6.0% / 0.50h   6.0% / 0.50h   5.0% / 0.77h   5.0% / 0.77h
+  AEES, raw prediction (x1.0)     52.0% / 0.18h  52.0% / 0.18h  53.3% / 0.13h  53.3% / 0.13h  60.2% / 0.43h  60.2% / 0.43h
+  AEES, fixed margin (x1.5)       31.0% / 0.26h  31.0% / 0.26h  24.3% / 0.17h  24.3% / 0.17h  32.9% / 0.72h  32.9% / 0.72h
+  AEES, adaptive margin           16.7% / 0.25h  16.7% / 0.25h  15.3% / 0.20h  15.3% / 0.20h  14.8% / 0.53h  14.9% / 0.50h
+
+--- Reserved jobs started later than promised (%)
+  EASY                              12.4%     9.7%    43.9%    39.1%    67.8%    67.3%
+  AEES, raw prediction (x1.0)       98.8%    98.9%    99.5%    99.9%    99.9%    99.9%
+  AEES, fixed margin (x1.5)         98.8%    98.2%    99.0%    98.7%    99.3%    99.8%
+  AEES, adaptive margin             54.9%    59.5%    74.2%    74.2%    97.6%    97.5%
+
+=== C  Wasted capacity while jobs wait (power saving on)
+
+    idle GPUs = share of the 12 GPUs idle while >=1 GPU job waited
+    idle cores = share of the 848 cores idle while >=1 CPU job waited
+    enough GPUs = share of GPU waiting time with enough idle GPUs in the cluster as a whole
+
+--- idle GPUs while GPU jobs wait (%)
+  EASY                               5.7%     3.9%     4.1%     2.7%     5.5%     4.4%   mean   4.4%
+  AEES, adaptive margin              4.3%     4.2%     4.0%     2.7%     6.3%     4.4%   mean   4.3%
+  AEES, raw prediction (x1.0)        5.3%     3.3%     3.9%     2.1%     5.8%     4.5%   mean   4.2%
+  AEES, fixed margin (x1.5)          4.5%     3.2%     4.3%     2.1%     5.5%     4.0%   mean   3.9%
+  UARP-style                         4.9%     3.1%     4.3%     2.9%     6.0%     5.2%   mean   4.4%
+  ASA-style                          4.0%     4.3%     3.3%     2.5%     5.5%     3.6%   mean   3.9%
+  EcoSched-style                     3.8%     4.2%     3.5%     3.0%     5.9%     4.2%   mean   4.1%
+
+--- idle cores while CPU jobs wait (%)
+  EASY                              25.1%    15.1%    26.1%    19.3%    16.1%    11.0%   mean  18.8%
+  AEES, adaptive margin             26.3%    17.9%    27.4%    23.6%    17.2%    11.9%   mean  20.7%
+  AEES, raw prediction (x1.0)       24.2%    17.8%    28.8%    21.2%    21.2%    16.0%   mean  21.5%
+  AEES, fixed margin (x1.5)         23.2%    17.7%    29.1%    21.2%    19.9%    10.6%   mean  20.3%
+  UARP-style                        25.9%    16.3%    26.6%    18.9%    16.1%    11.1%   mean  19.1%
+  ASA-style                         25.4%    17.5%    25.8%    19.3%    16.6%    11.4%   mean  19.3%
+  EcoSched-style                    22.9%    16.3%    27.7%    24.2%    19.8%    13.8%   mean  20.8%
+
+--- GPU waiting time with enough idle GPUs (%)
+  EASY                              26.1%    32.7%    12.8%    15.9%    14.0%     6.6%   mean  18.0%
+  AEES, adaptive margin             22.4%    38.9%    11.4%    13.1%    12.4%    10.5%   mean  18.1%
+  AEES, raw prediction (x1.0)       25.0%     5.3%    16.8%     5.6%    12.0%    11.3%   mean  12.7%
+  AEES, fixed margin (x1.5)         10.1%     6.5%    13.8%     9.6%    11.7%    12.9%   mean  10.8%
+  UARP-style                        14.1%     8.6%    14.9%    17.1%     9.1%    13.3%   mean  12.9%
+  ASA-style                          3.6%    39.2%    10.4%     6.2%    17.1%     5.1%   mean  13.6%
+  EcoSched-style                    16.8%    34.6%    12.9%    21.2%    10.3%     7.6%   mean  17.2%
+
+Cases: W1, 70%, W1, 90%, W2, 70%, W2, 90%, W3, 70%, W3, 90%

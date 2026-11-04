@@ -460,7 +460,8 @@ class AEES(EASY):                                 # the full AEES scheduler
 
     def __init__(self, unlimited_estimate, typed=False, quantile=0.90, window=500,
                  energy_aware=False, pack=False, energy_first=False,
-                 size_aware=False, power=None, cheap_first=False, eco_pack=False):   # create AEES
+                 size_aware=False, power=None, cheap_first=False, eco_pack=False,
+                 fixed_factor=None):              # create AEES (fixed_factor: margin test, see factor())
         super().__init__(unlimited_estimate)      # EASY part (reservation logic, unlimited cap)
         self.placer = (AEESFCFSTyped if typed else AEESFCFS)(energy_aware=energy_aware, pack=pack,
                                                               energy_first=energy_first,
@@ -468,12 +469,15 @@ class AEES(EASY):                                 # the full AEES scheduler
                                                               power=power,
                                                               cheap_first=cheap_first,
                                                               eco_pack=eco_pack)   # Option B or A
+        self.fixed_factor = fixed_factor          # None: adaptive margin; a number: always this factor
         self.quantile = quantile                  # safety level, e.g. 0.90
         self.window = window                      # how many recent finished jobs to learn from
         self.ratios = {}                          # source -> recent (actual / predicted) ratios
         self._factor = {}                         # source -> current margin factor (cached)
         option = "B, type preference" if typed else "A"
         self.name = f"AEES (Option {option}, margin q={quantile:.2f}, N={window})"   # name in the results
+        if fixed_factor is not None:              # margin test: no learning
+            self.name = f"AEES (Option {option}, fixed factor {fixed_factor:g})"   # name in the results
         if eco_pack:                              # show the energy-aware node choice in the name
             self.name += " + EcoSched-style energy-first packing"
         elif cheap_first:                         # (one label per option)
@@ -496,6 +500,8 @@ class AEES(EASY):                                 # the full AEES scheduler
         self._factor.pop(job["source"], None)     # the margin must be recomputed
 
     def factor(self, source):                     # current safety factor for a source (or None)
+        if self.fixed_factor is not None:         # margin test: the same factor for every job, from the start
+            return self.fixed_factor              # 1.0 = raw prediction, e.g. 1.5 = fixed 50% margin
         if source not in self._factor:            # not computed since the last finished job?
             r = self.ratios.get(source, ())       # its recent ratios
             if len(r) < self.MIN_SAMPLES:         # too few to trust

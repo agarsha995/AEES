@@ -352,6 +352,8 @@ def main():                                       # runs when the file is starte
                     help="AEES: share of recent jobs the safety margin must cover (default 0.90)")
     ap.add_argument("--margin-window", type=int, default=500,       # AEES learning window
                     help="AEES: number of recently finished jobs per source to learn from (default 500)")
+    ap.add_argument("--margin-fixed", type=float, default=None,     # AEES margin test
+                    help="AEES: use this fixed factor instead of the adaptive margin (1.0 = raw prediction)")
     ap.add_argument("--power-save", action="store_true",          # idle nodes go to sleep (all policies)
                     help="Power saving: nodes idle for --suspend-time sleep and need --boot-time to wake up")
     ap.add_argument("--energy-aware", action="store_true",        # AEES only: prefer busy awake nodes
@@ -405,7 +407,7 @@ def main():                                       # runs when the file is starte
     elif args.policy in ("aees", "aees-typed"):   # full AEES:
         cap = unlimited_cap(jobs, args.unlimited_cap)            # estimate for jobs without a user estimate
         policy = POLICIES[args.policy](unlimited_estimate=cap, typed=(args.policy == "aees-typed"),
-                                       quantile=args.margin_quantile, window=args.margin_window,
+                                       quantile=args.margin_quantile, window=args.margin_window, fixed_factor=args.margin_fixed,
                                        energy_aware=args.energy_aware, pack=args.energy_pack,
                                        energy_first=args.energy_first,
                                        size_aware=args.energy_size, power=power,

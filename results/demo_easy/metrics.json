@@ -96,6 +96,6 @@
     "workload": "workloads/workload_load90.csv",
     "policy": "EASY (unlimited cap 7d = 7.0 days)",
     "jobs_in_workload": 34662,
-    "wall_clock_s": 12.8
+    "wall_clock_s": 12.9
   }
 }

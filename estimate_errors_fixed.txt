@@ -9,6 +9,7 @@ Runtime estimates on the same jobs for every scheduler (missing estimate = 7-day
   AEES eco-packing          0.25      0.25      0.20      0.20      0.53      0.50
 
 --- Change of the median error compared with EASY (%)
+  EASY (reference)          0.0%      0.0%      0.0%      0.0%      0.0%      0.0%   (the line all others are compared with)
   AEES energy-first       -50.3%    -50.0%    -59.9%    -60.8%    -31.6%    -35.3%   mean -48.0%
   UARP-style               +0.0%     +0.0%     +0.0%     +0.0%     -0.1%     -0.1%   mean -0.0%
   ASA-style               -52.0%    -51.7%    -66.6%    -66.6%    -31.2%    -31.4%   mean -49.9%

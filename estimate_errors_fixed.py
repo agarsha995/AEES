@@ -66,6 +66,8 @@ def main():                                       # builds the table
                                                for m, _, _ in table[name]))
     lines += ["", "--- Change of the median error compared with EASY (%)"]   # second block: changes
     base = [m for m, _, _ in table["EASY"]]       # EASY values
+    lines.append(f"  {'EASY (reference)':20}" + "".join(f"{'0.0%':>10}" for _ in base)
+                 + "   (the line all others are compared with)")   # EASY shown as the zero line
     for name in table:                            # every scheduler except EASY
         if name == "EASY":
             continue

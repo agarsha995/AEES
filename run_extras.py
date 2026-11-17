@@ -264,7 +264,8 @@ def main():                                       # A, B and C
         if j is None:                             # missing
             continue
         pred = pd.read_csv(f"{wl_dir}/predictions.csv")[["job_id", "predicted_runtime"]]   # the predictions
-        j = j.merge(pred, on="job_id", how="left")   # add each job's prediction
+        if "predicted_runtime" not in j.columns:  # older runs: jobs.csv has no prediction column
+            j = j.merge(pred, on="job_id", how="left")   # add each job's prediction
         for source, color in (("MIT", "#2a78d6"), ("HPC2N", "#eb6834")):   # GPU and CPU jobs
             t, f = margin_curve(j, source)        # the curve
             ax.plot(t, f, color=color, linewidth=1.6, label=f"{source} ({'GPU' if source == 'MIT' else 'CPU'} jobs)")

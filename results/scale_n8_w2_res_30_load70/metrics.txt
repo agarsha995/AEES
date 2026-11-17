@@ -1,0 +1,51 @@
+Policy: AEES (Option B, type preference, margin q=0.90, N=500), reservation-aware EAS (confidence < 0.3) + energy-first packing
+============================================================
+Makespan            : 188.77 days
+Completed / rejected: 60,515 / 0
+Throughput          : 13.36 jobs/h
+
+                                     all      GPU jobs      CPU jobs
+Jobs                              60,515         4,909        55,606
+Mean wait                         1.86 h       22.82 h        0.01 h
+Median wait                       0.00 h        1.55 h        0.00 h
+95th pct wait                     0.24 h      122.16 h        0.00 h
+Max wait                        204.14 h      204.14 h       22.74 h
+Mean turnaround                   5.28 h       29.43 h        3.14 h
+Mean bounded slowdown              88.44       1075.07          1.34
+Median bounded slowdown             1.00          4.60          1.00
+Started immediately                91.1%         23.1%         97.1%
+Backfilled                         52.0%         19.0%         54.9%
+
+Utilization
+  gpu_all                    67.2%
+  cores_all                  32.9%
+  cores_CPU                  40.2%
+  cores_GPU                  37.3%
+  gpu_GPU                    65.9%
+  cores_HYBRID               24.7%
+  gpu_HYBRID                 68.5%
+
+Placement (node type: jobs)
+  gpu_jobs                {'HYBRID': 2513, 'GPU': 2396}
+  cpu_jobs                {'CPU': 42341, 'HYBRID': 8070, 'GPU': 5195}
+  CPU jobs on GPU/hybrid nodes: 23.9%
+
+Runtime estimates and reservations
+  estimate too short               15.3%
+  estimate median error             0.20 h
+  backfilled jobs that overran     14.2%
+  jobs given a reservation         2,341
+  started later than promised      79.1%
+  average lateness (late ones)      1.10 h
+
+Energy (power saving ON)
+  total energy                     24374.5 kWh
+    running jobs (active)          16096.6 kWh
+    awake nodes (base)              8156.5 kWh
+    waking nodes up                   25.6 kWh
+    sleeping nodes                    95.7 kWh
+  energy per job                     0.403 kWh
+  average cluster power               5.38 kW
+  node time asleep                   29.3%
+  wake-ups                             521
+  mean wait caused by wake-ups       0.004 h

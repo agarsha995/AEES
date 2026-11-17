@@ -39,7 +39,8 @@ def main():                                       # builds and saves the figure
             ax.set_title(f"{label}: run not found", fontsize=10, loc="left")
             continue
         pred = pd.read_csv(f"{wl_dir}/predictions.csv")[["job_id", "predicted_runtime"]]   # predictions
-        j = j.merge(pred, on="job_id", how="left")   # add each job's prediction
+        if "predicted_runtime" not in j.columns:  # older runs: jobs.csv has no prediction column
+            j = j.merge(pred, on="job_id", how="left")   # add each job's prediction
         for source in ("MIT", "HPC2N"):           # GPU and CPU jobs
             t, f = margin_curve(j, source)        # the curve
             if f:                                 # only if the margin was ever active

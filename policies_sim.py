@@ -169,6 +169,7 @@ class EASY(Policy):                               # EASY backfilling
         self.unlimited_estimate = float(unlimited_estimate)   # estimate (s) for jobs without one
         self.name = "EASY"                        # name shown in the results
         self.first_shadow = {}                    # job id -> first start time promised by a reservation
+        self.first_reserved_node = {}             # job id -> node of that first promise (reservation analysis)
 
     # ---------------- estimates ----------------
 
@@ -238,6 +239,7 @@ class EASY(Policy):                               # EASY backfilling
             return decisions                      # only start what step 1 decided
         shadow, rnode, extra_cpu, extra_gpu = res # reserved time, reserved node, leftover resources
         self.first_shadow.setdefault(head["id"], shadow)   # remember the FIRST promise (for the metrics)
+        self.first_reserved_node.setdefault(head["id"], rnode.node_id)   # and the node it was made on
 
         # Step 3: backfilling
         for job in queue:                         # the remaining jobs behind the head job
@@ -373,7 +375,7 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
     def candidates(self, job, feasible):          # which feasible nodes AEES may score
         return feasible                           # plain AEES: every feasible node (Option A)
 
-    def place(self, job, cluster, allowed=None):  # the AEES node choice for one job, or None
+    def place(self, job, cluster, allowed=None, avoid=None):   # the AEES node choice for one job, or None
         self.scheduler.cluster = cluster          # let it score the SIMULATED cluster (not the global one)
         rtype = self.scheduler.determine_resource_type(job)          # CPU / GPU / CPU+GPU
         feasible = self.scheduler.find_feasible_nodes(job, rtype)    # nodes with enough free resources now
@@ -385,6 +387,11 @@ class AEESFCFS(Policy):                           # AEES placement with strict F
         else:                                     # otherwise: node type first, then power tier
             feasible = self.candidates(job, feasible) # which of them may be scored (all, in plain AEES)
             feasible = self.power_filter(feasible)    # awake first; energy-aware: busy awake nodes first
+        if avoid is not None:                     # reservation-aware EAS: keep this job off the reserved node ...
+            others = [n for n in feasible if n is not avoid]   # ... if another suitable node is available
+            if others and len(others) < len(feasible):   # the reserved node was a candidate and there is another
+                feasible = others                 # the reserved node is left out
+                job["avoided_reserved_node"] = True   # remember it (for the analysis)
         feasible = self.size_filter(feasible)     # size-aware: an empty node must be used -> the cheapest one
         feasible = self.pack_filter(job, feasible)   # packing: fullest node first (ties: AEES score)
         if not feasible:                          # nothing fits right now
@@ -461,7 +468,8 @@ class AEES(EASY):                                 # the full AEES scheduler
     def __init__(self, unlimited_estimate, typed=False, quantile=0.90, window=500,
                  energy_aware=False, pack=False, energy_first=False,
                  size_aware=False, power=None, cheap_first=False, eco_pack=False,
-                 fixed_factor=None):              # create AEES (fixed_factor: margin test, see factor())
+                 fixed_factor=None, conf_threshold=None, conf_blend=False,
+                 conf_promise_only=False, res_aware=None):   # create AEES (fixed_factor: margin test)
         super().__init__(unlimited_estimate)      # EASY part (reservation logic, unlimited cap)
         self.placer = (AEESFCFSTyped if typed else AEESFCFS)(energy_aware=energy_aware, pack=pack,
                                                               energy_first=energy_first,
@@ -470,6 +478,11 @@ class AEES(EASY):                                 # the full AEES scheduler
                                                               cheap_first=cheap_first,
                                                               eco_pack=eco_pack)   # Option B or A
         self.fixed_factor = fixed_factor          # None: adaptive margin; a number: always this factor
+        self.conf_threshold = conf_threshold      # confidence below this: plan with the user limit (None = off)
+        self.conf_blend = conf_blend              # True: estimate moves from the limit to T_hat*f as confidence grows
+        self.conf_promise_only = conf_promise_only   # True: the confidence rule is used only to compute promises
+        self.res_aware = res_aware                # reservation-aware EAS: confidence below this avoids the reserved node (None = off)
+        self.protected = None                     # the node the current head job's reservation is on (None = none)
         self.quantile = quantile                  # safety level, e.g. 0.90
         self.window = window                      # how many recent finished jobs to learn from
         self.ratios = {}                          # source -> recent (actual / predicted) ratios
@@ -478,6 +491,14 @@ class AEES(EASY):                                 # the full AEES scheduler
         self.name = f"AEES (Option {option}, margin q={quantile:.2f}, N={window})"   # name in the results
         if fixed_factor is not None:              # margin test: no learning
             self.name = f"AEES (Option {option}, fixed factor {fixed_factor:g})"   # name in the results
+        if conf_threshold is not None:            # confidence-aware estimate, threshold version
+            self.name += f", user limit if confidence < {conf_threshold:g}"
+        if conf_blend:                            # confidence-aware estimate, blended version
+            self.name += ", confidence-weighted estimate"
+        if conf_promise_only:                     # ... used only for the promised start times
+            self.name += " (for promises only)"
+        if res_aware is not None:                 # reservation-aware node choice
+            self.name += f", reservation-aware EAS (confidence < {res_aware:g})"
         if eco_pack:                              # show the energy-aware node choice in the name
             self.name += " + EcoSched-style energy-first packing"
         elif cheap_first:                         # (one label per option)
@@ -514,15 +535,28 @@ class AEES(EASY):                                 # the full AEES scheduler
 
     # ---------------- estimates ----------------
 
-    def current_estimate(self, job):              # AEES runtime estimate for a job that has not started
+    def current_estimate(self, job, for_promise=False):   # AEES runtime estimate for a job that has not started
         user = job.get("user_estimate")           # the user's own estimate (may be None)
         cap = self.unlimited_estimate if user is None else user   # never plan longer than this
         f = self.factor(job["source"])            # current safety factor
         if f is None:                             # not enough experience yet:
             return cap                            # behave like EASY
-        return max(1.0, min(job["predicted_runtime"] * f, cap))   # prediction x margin, capped by the user
+        base = max(1.0, min(job["predicted_runtime"] * f, cap))   # prediction x margin, capped by the user
+        kappa = job.get("prediction_confidence")  # how much the prediction can be trusted (0..1)
+        if kappa is None or kappa != kappa:       # no confidence (or NaN): keep the normal estimate
+            return base                           # prediction x margin
+        if self.conf_promise_only and not for_promise:   # backfilling check: keep the normal estimate
+            return base                           # prediction x margin
+        if self.conf_threshold is not None and kappa < self.conf_threshold:   # prediction not trusted:
+            return cap                            # plan with the user's limit, as EASY does
+        if self.conf_blend:                       # move between the limit and T_hat*f with the confidence:
+            return max(base, cap - kappa * (cap - base))   # kappa = 1 -> T_hat*f, kappa = 0 -> user limit
+        return base                               # prediction x margin
 
-    def estimate(self, job):                      # used by the reservation logic (EASY part)
+    def estimate(self, job):                      # used by the reservation logic (EASY part): promised start times
+        if self.conf_promise_only:                # promises use the confidence-aware estimate
+            est = job.get("aees_promise_estimate")   # fixed when the job started ...
+            return est if est is not None else self.current_estimate(job, for_promise=True)   # ... or computed now
         est = job.get("aees_estimate")            # fixed when the job started ...
         return est if est is not None else self.current_estimate(job)   # ... otherwise computed now
 
@@ -536,20 +570,24 @@ class AEES(EASY):                                 # the full AEES scheduler
             # Step 1: FCFS starts from the head, node chosen by AEES
             head = None                           # the first job that cannot start (if any)
             for job in queue:                     # jobs in arrival order
-                node = self.placer.place(job, cluster)   # AEES node choice
+                node = self.placer.place(job, cluster, avoid=self.avoid_node(job, self.protected))   # AEES node choice
                 if node is None:                  # does not fit anywhere right now:
                     head = job                    # this is the blocked head job
                     break                         # stop the FCFS part
                 self._take(job, node, free, decisions)   # start it
             if head is None:                      # every waiting job could start
+                self.protected = None             # no reservation any more
                 return decisions                  # done
 
             # Step 2: reservation for the head job, using AEES estimates
             res = self.reservation(head, now, cluster, running, decisions, free)   # when/where?
             if res is None:                       # no reservation possible
+                self.protected = None             # no reserved node to protect
                 return decisions                  # only start what step 1 decided
             shadow, rnode, extra_cpu, extra_gpu = res   # reserved time, node, leftover resources
+            self.protected = rnode                # protect this node (also in the next rounds' step 1)
             self.first_shadow.setdefault(head["id"], shadow)   # remember the first promise
+            self.first_reserved_node.setdefault(head["id"], rnode.node_id)   # and the node it was made on
 
             # Step 3: backfilling, node chosen by AEES among the allowed nodes
             for job in queue:                     # the jobs behind the head job
@@ -558,7 +596,7 @@ class AEES(EASY):                                 # the full AEES scheduler
                 ends_by = now + self.current_estimate(job) <= shadow   # done before the reserved time?
                 may_use_rnode = ends_by or (job["cpu"] <= extra_cpu and job["gpu"] <= extra_gpu)
                 allowed = [n for n in cluster.nodes if n is not rnode or may_use_rnode]   # allowed nodes
-                node = self.placer.place(job, cluster, allowed)   # AEES picks among them
+                node = self.placer.place(job, cluster, allowed, avoid=self.avoid_node(job, rnode))   # AEES picks among them
                 if node is None:                  # no allowed node fits
                     continue                      # it keeps waiting
                 if node is rnode and not ends_by: # it uses the head job's leftover resources:
@@ -571,8 +609,18 @@ class AEES(EASY):                                 # the full AEES scheduler
             for job, node in reversed(decisions): # undo the temporary allocations, newest first
                 node.release(job)                 # the cluster is exactly as before
 
+    def avoid_node(self, job, rnode):             # reservation-aware EAS: the node this job should keep off
+        if self.res_aware is None or rnode is None:   # option off, or no reservation
+            return None                           # no node to avoid
+        kappa = job.get("prediction_confidence")  # how much the prediction can be trusted (0..1)
+        if kappa is None or kappa != kappa or kappa >= self.res_aware:   # unknown or trusted enough:
+            return None                           # normal AEES choice
+        return rnode                              # untrusted: keep it off the reserved node if possible
+
     def _take(self, job, node, free, decisions):  # plan one start
         job["aees_estimate"] = self.current_estimate(job)   # fix its estimate now (used while it runs)
+        job["aees_promise_estimate"] = self.current_estimate(job, for_promise=True)   # and the one used for promises
+        job["aees_factor"] = self.factor(job["source"])   # the margin factor f used for it (None = user limit)
         node.allocate(job)                        # occupy it temporarily, so the next job sees it
         free.take(job, node)                      # keep the snapshot in step
         decisions.append((job, node))             # start this job on this node

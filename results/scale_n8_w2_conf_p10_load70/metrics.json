@@ -1,0 +1,102 @@
+{
+  "policy": "AEES (Option B, type preference, margin q=0.90, N=500), user limit if confidence < 0.1 (for promises only) + energy-first packing",
+  "makespan_s": 16342536.278373512,
+  "makespan_days": 189.14972544413786,
+  "completed_jobs": 60515,
+  "rejected_jobs": 0,
+  "throughput_jobs_per_h": 13.330488994434216,
+  "all": {
+    "n": 60515,
+    "wait_mean_s": 6216.056477342202,
+    "wait_median_s": 0.0,
+    "wait_p95_s": 654.5706454686816,
+    "wait_max_s": 671162.6056099804,
+    "turnaround_mean_s": 18496.31408289454,
+    "bounded_slowdown_mean": 84.22292629226722,
+    "bounded_slowdown_median": 1.0,
+    "started_immediately_share": 0.9129802528298769,
+    "backfilled_share": 0.5172932330827068
+  },
+  "gpu_jobs": {
+    "n": 4909,
+    "wait_mean_s": 76119.93004725853,
+    "wait_median_s": 3668.106914328411,
+    "wait_p95_s": 458384.2901987126,
+    "wait_max_s": 671162.6056099804,
+    "turnaround_mean_s": 99920.86812018581,
+    "bounded_slowdown_mean": 1023.6746845228275,
+    "bounded_slowdown_median": 4.144403750966934,
+    "started_immediately_share": 0.24118965166021594,
+    "backfilled_share": 0.19107761254838052
+  },
+  "cpu_jobs": {
+    "n": 55606,
+    "wait_mean_s": 44.81388922726316,
+    "wait_median_s": 0.0,
+    "wait_p95_s": 0.0,
+    "wait_max_s": 81434.32852957025,
+    "turnaround_mean_s": 11308.004624040053,
+    "bounded_slowdown_mean": 1.286396400640052,
+    "bounded_slowdown_median": 1.0,
+    "started_immediately_share": 0.9722871632557638,
+    "backfilled_share": 0.546092148329317
+  },
+  "utilization": {
+    "gpu_all": 0.6705595384135673,
+    "cores_all": 0.32851849359936364,
+    "cores_CPU": 0.41695673350087675,
+    "cores_GPU": 0.40212545236607505,
+    "gpu_GPU": 0.6642997950303646,
+    "cores_HYBRID": 0.21961265074295583,
+    "gpu_HYBRID": 0.6768192817967701
+  },
+  "placement": {
+    "gpu_jobs": {
+      "GPU": 2647,
+      "HYBRID": 2262
+    },
+    "cpu_jobs": {
+      "CPU": 44163,
+      "HYBRID": 6143,
+      "GPU": 5300
+    },
+    "cpu_jobs_on_gpu_capable_nodes_share": 0.20578714527209294
+  },
+  "estimates": {
+    "reserved_jobs": 2280,
+    "reserved_started_late_share": 0.481140350877193,
+    "reserved_mean_delay_h": 0.8124642055854997,
+    "estimate_too_short_share": 0.1528050896471949,
+    "estimate_median_error_h": 0.19972636266607777,
+    "backfilled_overran_share": 0.1410043444927166
+  },
+  "energy": {
+    "power_save": true,
+    "total_kwh": 24372.940110555624,
+    "active_kwh": 16096.639834860598,
+    "awake_base_kwh": 8159.953678324471,
+    "boot_kwh": 28.128733333333354,
+    "sleep_kwh": 88.21786403722045,
+    "energy_per_job_kwh": 0.40275865670586836,
+    "avg_power_kw": 5.368969840630686,
+    "sleep_share": 0.2699026103860252,
+    "boots": 544,
+    "mean_boot_wait_h": 0.0034489123977499334,
+    "parameters": {
+      "gpu_active_extra": 181.0,
+      "gpu_idle": 17.8,
+      "core_active_extra": 7.5,
+      "core_base": 2.5,
+      "sleep_power": 9.0,
+      "suspend_time": 600.0,
+      "boot_time": 600.0
+    }
+  },
+  "meta": {
+    "workload": "workloads_w2/workload_load70.csv",
+    "policy": "AEES (Option B, type preference, margin q=0.90, N=500), user limit if confidence < 0.1 (for promises only) + energy-first packing",
+    "jobs_in_workload": 60515,
+    "wall_clock_s": 10.8,
+    "nodes": 8
+  }
+}

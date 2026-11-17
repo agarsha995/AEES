@@ -53,8 +53,7 @@ from simulator import Simulator                   # the simulator
 jobs = random_jobs(300, 11)                       # a random workload
 pol = AEES(CAP, typed=True, energy_first=True)    # adaptive AEES
 res = Simulator([dict(x) for x in jobs], pol, cluster=make_cluster(), power=PowerParams(), power_save=True).run()
-df = res["jobs"].merge(pd.DataFrame([{"job_id": x["id"], "predicted_runtime": x["predicted_runtime"]}
-                                     for x in jobs]), on="job_id")   # add the predictions
+df = res["jobs"]                                  # jobs.csv now carries the predictions itself
 for src in ("MIT", "HPC2N"):                      # both sources
     t, f = rx.margin_curve(df, src)               # rebuilt curve
     check(f"margin curve ({src}): last value equals AEES's own factor", f and abs(f[-1] - pol.factor(src)) < 1e-12)

@@ -92,12 +92,15 @@ OUTPUT_COLUMNS = [                                # the columns of the workload 
 # Cluster capacity
 # ============================================================
 
-def cluster_capacity():                           # how big the simulated cluster is
+def cluster_capacity(n_nodes=8):                  # how big the simulated cluster is
     """
     Read capacity from cluster_config.py so the workload always
     matches the simulated cluster. Falls back to the values of
     the current configuration if the module is not importable.
     """
+    if n_nodes != 8:                              # scaling experiment: 16 or 32 nodes
+        from cluster_scaled import capacity       # copies of the 8-node cluster
+        return capacity(n_nodes)                  # their capacity figures
     try:                                          # try to read the user's cluster_config.py
         from cluster_config import cluster        # the 8-node cluster
         nodes = cluster.nodes                     # its list of nodes
@@ -307,11 +310,12 @@ def main():                                       # runs when the file is starte
     ap.add_argument("--hpc2n-start-week", type=int, default=26)          # HPC2N start week
     ap.add_argument("--loads", type=float, nargs="+", default=[0.7, 0.9])   # load levels to build
     ap.add_argument("--out", default="workloads")                        # output folder
+    ap.add_argument("--nodes", type=int, default=8)                      # cluster size: 8, 16 or 32
     args = ap.parse_args()                        # read the options
 
     out = Path(args.out)                          # the output folder
     out.mkdir(parents=True, exist_ok=True)        # create it if needed
-    cap = cluster_capacity()                      # read the cluster size
+    cap = cluster_capacity(args.nodes)            # read the cluster size (8, 16 or 32 nodes)
 
     log = [                                       # first lines of the summary:
         "AEES evaluation workload",

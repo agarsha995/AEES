@@ -1,0 +1,174 @@
+Late reservations: which term of the estimate is responsible?
+A reserved job is late when a job on its reserved node runs longer than planned
+(start + estimate), or when the node first has to wake up.
+
+================ 8 nodes ================
+--- EASY (6 of 6 cases)
+  reserved jobs 12,290, started late 4,907 (39.9%)
+  estimates too short: 6.7% of jobs; a promise relies on 69.8 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 99%
+  cause of the late start                  share of late    mean delay (h)
+    user limit                               100.0%          1.41
+  jobs that ran longer than planned on the reserved node: 6,745
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 96%, HPC2N: 4%
+    started by backfilling                  False: 66%, True: 34%
+    node type                               GPU: 70%, HYBRID: 28%, CPU: 2%
+
+--- AEES energy-first (6 of 6 cases)
+  reserved jobs 11,482, started late 8,478 (73.8%)
+  estimates too short: 15.3% of jobs; a promise relies on 49.2 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 100%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.5%          1.35
+    user limit                                 0.5%          0.03
+  jobs that ran longer than planned on the reserved node: 24,455
+    source (MIT = GPU job, HPC2N = CPU job) HPC2N: 62%, MIT: 38%
+    started by backfilling                  False: 69%, True: 31%
+    node type                               GPU: 52%, CPU: 39%, HYBRID: 9%
+    margin cases: confidence median 0.01 (share below 0.3: 99%)
+    margin cases: predicted runtime short (<=600 s) 51%, medium 17%, long 32%
+    margin cases: needed factor / used factor, median 32.64, 90th percentile 347.52
+    margin cases: mean overrun 238.36 h
+
+---   AEES energy-first, 70% load only
+  reserved jobs 5,809, started late 4,235 (72.9%)
+  estimates too short: 15.3% of jobs; a promise relies on 34.4 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 100%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.6%          1.22
+    user limit                                 0.4%          0.01
+  jobs that ran longer than planned on the reserved node: 10,580
+    source (MIT = GPU job, HPC2N = CPU job) HPC2N: 53%, MIT: 47%
+    started by backfilling                  False: 76%, True: 24%
+    node type                               GPU: 54%, CPU: 33%, HYBRID: 13%
+    margin cases: confidence median 0.01 (share below 0.3: 99%)
+    margin cases: predicted runtime short (<=600 s) 54%, medium 19%, long 27%
+    margin cases: needed factor / used factor, median 24.78, 90th percentile 205.05
+    margin cases: mean overrun 199.11 h
+
+---   AEES energy-first, 90% load only
+  reserved jobs 5,673, started late 4,243 (74.8%)
+  estimates too short: 15.3% of jobs; a promise relies on 64.4 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 100%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.5%          1.49
+    user limit                                 0.5%          0.05
+  jobs that ran longer than planned on the reserved node: 13,875
+    source (MIT = GPU job, HPC2N = CPU job) HPC2N: 68%, MIT: 32%
+    started by backfilling                  False: 63%, True: 37%
+    node type                               GPU: 50%, CPU: 44%, HYBRID: 6%
+    margin cases: confidence median 0.01 (share below 0.3: 100%)
+    margin cases: predicted runtime short (<=600 s) 49%, medium 15%, long 36%
+    margin cases: needed factor / used factor, median 45.64, 90th percentile 1539.36
+    margin cases: mean overrun 268.31 h
+
+================ 16 nodes ================
+--- EASY (6 of 6 cases)
+  reserved jobs 7,994, started late 3,475 (43.5%)
+  estimates too short: 6.7% of jobs; a promise relies on 41.2 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 94%
+  cause of the late start                  share of late    mean delay (h)
+    user limit                               100.0%          0.63
+  jobs that ran longer than planned on the reserved node: 4,555
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 97%, HPC2N: 3%
+    started by backfilling                  False: 91%, True: 9%
+    node type                               GPU: 68%, HYBRID: 32%, CPU: 0%
+
+--- AEES energy-first (6 of 6 cases)
+  reserved jobs 8,049, started late 6,925 (86.0%)
+  estimates too short: 15.3% of jobs; a promise relies on 29.8 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 99%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.9%          0.69
+    user limit                                 0.1%          0.01
+    other                                      0.0%          0.01
+  jobs that ran longer than planned on the reserved node: 16,758
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 59%, HPC2N: 41%
+    started by backfilling                  False: 71%, True: 29%
+    node type                               GPU: 76%, HYBRID: 13%, CPU: 12%
+    margin cases: confidence median 0.01 (share below 0.3: 100%)
+    margin cases: predicted runtime short (<=600 s) 61%, medium 20%, long 19%
+    margin cases: needed factor / used factor, median 21.21, 90th percentile 286.95
+    margin cases: mean overrun 156.64 h
+
+---   AEES energy-first, 70% load only
+  reserved jobs 3,869, started late 3,267 (84.4%)
+  estimates too short: 15.3% of jobs; a promise relies on 18.6 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 95%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.9%          0.61
+    user limit                                 0.1%          0.00
+    other                                      0.0%          0.01
+  jobs that ran longer than planned on the reserved node: 8,636
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 61%, HPC2N: 39%
+    started by backfilling                  False: 78%, True: 22%
+    node type                               GPU: 80%, CPU: 12%, HYBRID: 8%
+    margin cases: confidence median 0.01 (share below 0.3: 100%)
+    margin cases: predicted runtime short (<=600 s) 69%, medium 17%, long 14%
+    margin cases: needed factor / used factor, median 32.56, 90th percentile 1279.94
+    margin cases: mean overrun 152.56 h
+
+---   AEES energy-first, 90% load only
+  reserved jobs 4,180, started late 3,658 (87.5%)
+  estimates too short: 15.2% of jobs; a promise relies on 40.2 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 100%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.9%          0.77
+    user limit                                 0.1%          0.01
+  jobs that ran longer than planned on the reserved node: 8,122
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 56%, HPC2N: 44%
+    started by backfilling                  False: 64%, True: 36%
+    node type                               GPU: 70%, HYBRID: 18%, CPU: 12%
+    margin cases: confidence median 0.01 (share below 0.3: 99%)
+    margin cases: predicted runtime short (<=600 s) 52%, medium 23%, long 25%
+    margin cases: needed factor / used factor, median 12.26, 90th percentile 124.12
+    margin cases: mean overrun 160.98 h
+
+================ 32 nodes ================
+--- EASY (6 of 6 cases)
+  reserved jobs 5,554, started late 2,521 (45.4%)
+  estimates too short: 6.7% of jobs; a promise relies on 39.5 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 93%
+  cause of the late start                  share of late    mean delay (h)
+    user limit                               100.0%          0.52
+  jobs that ran longer than planned on the reserved node: 3,249
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 99%, HPC2N: 1%
+    started by backfilling                  False: 99%, True: 1%
+    node type                               GPU: 88%, HYBRID: 12%
+
+--- AEES energy-first (6 of 6 cases)
+  reserved jobs 5,689, started late 5,165 (90.8%)
+  estimates too short: 15.5% of jobs; a promise relies on 13.7 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 90%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.9%          0.35
+    user limit                                 0.1%          0.00
+  jobs that ran longer than planned on the reserved node: 9,967
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 71%, HPC2N: 29%
+    started by backfilling                  False: 77%, True: 23%
+    node type                               GPU: 96%, HYBRID: 3%, CPU: 1%
+    margin cases: confidence median 0.01 (share below 0.3: 99%)
+    margin cases: predicted runtime short (<=600 s) 65%, medium 22%, long 13%
+    margin cases: needed factor / used factor, median 16.97, 90th percentile 159.47
+    margin cases: mean overrun 245.98 h
+
+---   AEES energy-first, 70% load only
+  reserved jobs 2,576, started late 2,346 (91.1%)
+  estimates too short: 15.5% of jobs; a promise relies on 6.8 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 68%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                   100.0%          0.31
+    user limit                                 0.0%          0.00
+  jobs that ran longer than planned on the reserved node: 5,208
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 62%, HPC2N: 38%
+    started by backfilling                  False: 79%, True: 21%
+    node type                               GPU: 96%, HYBRID: 2%, CPU: 2%
+    margin cases: confidence median 0.01 (share below 0.3: 99%)
+    margin cases: predicted runtime short (<=600 s) 67%, medium 16%, long 17%
+    margin cases: needed factor / used factor, median 20.42, 90th percentile 328.33
+    margin cases: mean overrun 348.01 h
+
+---   AEES energy-first, 90% load only
+  reserved jobs 3,113, started late 2,819 (90.6%)
+  estimates too short: 15.4% of jobs; a promise relies on 19.4 jobs on its node on average -> expected share of broken promises 1-(1-p)^k = 96%
+  cause of the late start                  share of late    mean delay (h)
+    margin                                    99.9%          0.39
+    user limit                                 0.1%          0.01
+  jobs that ran longer than planned on the reserved node: 4,759
+    source (MIT = GPU job, HPC2N = CPU job) MIT: 80%, HPC2N: 20%
+    started by backfilling                  False: 75%, True: 25%
+    node type                               GPU: 95%, HYBRID: 5%, CPU: 0%
+    margin cases: confidence median 0.01 (share below 0.3: 99%)
+    margin cases: predicted runtime short (<=600 s) 62%, medium 28%, long 9%
+    margin cases: needed factor / used factor, median 10.01, 90th percentile 159.47
+    margin cases: mean overrun 134.30 h
+

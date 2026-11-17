@@ -52,6 +52,7 @@ from metrics import compute_metrics, format_metrics          # computes and prin
 from policies_sim import POLICIES, gpu_ok, unlimited_cap
 from energy_sim import PowerParams                 # power model of the simulated cluster     # scheduling policies and helpers
 from baselines_sim import BASELINES               # UARP-, ASA- and EcoSched-style comparison policies
+from cluster_scaled import scaled_cluster         # 16- and 32-node versions of the cluster (scaling experiment)
 
 
 # ============================================================
@@ -122,7 +123,9 @@ class Simulator:                                  # replays one workload with on
         self.jobs = jobs                          # the jobs to replay (sorted by arrival)
         for j in self.jobs:                       # for every job ...
             j.pop("backfilled", None)          # flags from an earlier run must not leak
+            j.pop("avoided_reserved_node", None)  # (also the reservation-aware flag)
             j.pop("aees_estimate", None)          # AEES estimates from an earlier run must not leak
+            j.pop("aees_promise_estimate", None)  # (also the estimate used for promises)
         self.policy = policy                      # the scheduling policy (FCFS, EASY, AEES, ...)
         self.cluster = copy.deepcopy(cluster if cluster is not None else base_cluster)  # private copy
         self._reset_nodes()                       # make sure every node starts completely free
@@ -238,6 +241,11 @@ class Simulator:                                  # replays one workload with on
             "node_id": entry["node"].node_id,     # node it ran on
             "node_type": entry["node"].node_type, # CPU, GPU or HYBRID
             "backfilled": bool(job.get("backfilled", False)),   # did it jump ahead (EASY)?
+            "predicted_runtime": job.get("predicted_runtime"),   # prediction (AEES and comparison versions)
+            "prediction_confidence": job.get("prediction_confidence"),   # confidence of the prediction
+            "user_estimate": job.get("user_estimate"),   # the user's limit (None = no limit)
+            "margin_factor": job.get("aees_factor"),   # AEES margin factor f used when the job started
+            "avoided_reserved_node": bool(job.get("avoided_reserved_node", False)),   # kept off the reserved node?
             "planned_estimate": (job["aees_estimate"] if job.get("aees_estimate") is not None   # estimate used:
                                  else self.policy.estimate(job) if hasattr(self.policy, "estimate")   # EASY: user limit or cap
                                  else job.get("user_estimate")),   # FCFS: the user's limit (not used for planning)
@@ -326,6 +334,7 @@ class Simulator:                                  # replays one workload with on
             "nodes": pd.DataFrame(nodes),         # table with one row per node
             "rejected": list(self.rejected),      # ids of rejected jobs
             "reservations": dict(getattr(self.policy, "first_shadow", {})),   # first promised start per reserved job
+            "reserved_nodes": dict(getattr(self.policy, "first_reserved_node", {})),   # node of that first promise
             "energy": {                           # energy results:
                 "power_save": self.power_save,    # was power saving on?
                 "parameters": self.power.as_dict(),   # the power values used
@@ -345,6 +354,8 @@ def main():                                       # runs when the file is starte
     ap.add_argument("--workload", required=True)  # workload CSV to replay (required)
     ap.add_argument("--policy", default="fcfs", choices=sorted(list(POLICIES) + list(BASELINES)))   # which policy to use
     ap.add_argument("--out", required=True)       # folder where the results are written (required)
+    ap.add_argument("--nodes", type=int, default=8,   # cluster size: 8 (original), 16 or 32
+                    help="cluster size: 8 (cluster_config.py), 16 or 32 (copies of it)")
     ap.add_argument("--unlimited-cap", default="max",                          # EASY only: estimate for
                     help="EASY: estimate for jobs without a user estimate: "  # jobs that have no
                          "'max' (largest finite estimate in the workload) or e.g. '7d'")   # user estimate
@@ -352,6 +363,14 @@ def main():                                       # runs when the file is starte
                     help="AEES: share of recent jobs the safety margin must cover (default 0.90)")
     ap.add_argument("--margin-window", type=int, default=500,       # AEES learning window
                     help="AEES: number of recently finished jobs per source to learn from (default 500)")
+    ap.add_argument("--conf-threshold", type=float, default=None,   # AEES: confidence below this -> user limit
+                    help="AEES: plan jobs whose prediction confidence is below this value with the user limit")
+    ap.add_argument("--conf-blend", action="store_true",             # AEES: confidence-weighted estimate
+                    help="AEES: estimate = limit - confidence x (limit - prediction x margin)")
+    ap.add_argument("--conf-promise-only", action="store_true",      # AEES: confidence rule only for promises
+                    help="AEES: use the confidence-aware estimate only to compute promised start times")
+    ap.add_argument("--res-aware", type=float, default=None,        # AEES: reservation-aware EAS
+                    help="AEES: jobs with prediction confidence below this keep off the reserved node if possible")
     ap.add_argument("--margin-fixed", type=float, default=None,     # AEES margin test
                     help="AEES: use this fixed factor instead of the adaptive margin (1.0 = raw prediction)")
     ap.add_argument("--power-save", action="store_true",          # idle nodes go to sleep (all policies)
@@ -411,7 +430,10 @@ def main():                                       # runs when the file is starte
                                        energy_aware=args.energy_aware, pack=args.energy_pack,
                                        energy_first=args.energy_first,
                                        size_aware=args.energy_size, power=power,
-                                       cheap_first=args.energy_cheap, eco_pack=args.energy_eco)
+                                       cheap_first=args.energy_cheap, eco_pack=args.energy_eco,
+                                       conf_threshold=args.conf_threshold, conf_blend=args.conf_blend,
+                                       conf_promise_only=args.conf_promise_only,
+                                       res_aware=args.res_aware)
     elif args.policy.startswith("aees"):          # AEES-FCFS variants:
         policy = POLICIES[args.policy](energy_aware=args.energy_aware, pack=args.energy_pack,
                                        energy_first=args.energy_first,
@@ -421,17 +443,21 @@ def main():                                       # runs when the file is starte
         policy = POLICIES[args.policy]()          # ... is created without settings
 
     t0 = time.time()                              # start the stopwatch
-    res = Simulator(jobs, policy, power=power, power_save=args.power_save).run()   # run the simulation
+    cluster = scaled_cluster(args.nodes)          # 8 nodes = the original cluster; 16/32 = copies of it
+    res = Simulator(jobs, policy, cluster=cluster, power=power, power_save=args.power_save).run()   # run the simulation
     elapsed = time.time() - t0                    # how long it took (seconds)
 
     out = Path(args.out)                          # the output folder
     out.mkdir(parents=True, exist_ok=True)        # create it if it does not exist
     res["jobs"].to_csv(out / "jobs.csv", index=False)     # save the per-job results
     res["nodes"].to_csv(out / "nodes.csv", index=False)   # save the per-node results
+    pd.DataFrame([{"job_id": j, "promised_start": t, "reserved_node": res["reserved_nodes"].get(j)}   # one row per
+                  for j, t in res["reservations"].items()],
+                 columns=["job_id", "promised_start", "reserved_node"]).to_csv(out / "reservations.csv", index=False)   # reserved job
 
     metrics = compute_metrics(res)                # compute waiting times, utilization, ...
     metrics["meta"] = {"workload": args.workload, "policy": res["policy"],        # remember how
-                       "jobs_in_workload": len(jobs), "wall_clock_s": round(elapsed, 1)}   # this run was made
+                       "jobs_in_workload": len(jobs), "wall_clock_s": round(elapsed, 1), "nodes": args.nodes}   # this run was made
     (out / "metrics.json").write_text(json.dumps(metrics, indent=2))   # save metrics (machine-readable)
     text = format_metrics(metrics)                # turn the metrics into a readable table
     (out / "metrics.txt").write_text(text + "\n") # save the readable table

@@ -105,6 +105,7 @@ class EASYVariant(EASY):                          # EASY with hooks for the esti
             return decisions                      # only start what step 1 decided
         shadow, rnode, extra_cpu, extra_gpu = res # reserved time, node and leftover resources
         self.first_shadow.setdefault(head["id"], shadow)   # first promise (for the metrics)
+        self.first_reserved_node.setdefault(head["id"], rnode.node_id)   # node of that promise
 
         for job in queue:                         # Step 3: backfilling
             if max(free.cpu.values()) == 0:       # no free core anywhere

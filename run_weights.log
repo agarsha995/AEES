@@ -1,0 +1,211 @@
+nohup: ignoring input
+=== 120 runs needed (existing ones are reused)
+  (exists) results/scale_n8_w2_aees_first_load70
+  done results/scale_n8_w2_w_full_ars_p05_load70
+  done results/scale_n8_w2_w_full_ars_m05_load70
+  done results/scale_n8_w2_w_full_albs_p05_load70
+  done results/scale_n8_w2_w_full_albs_m05_load70
+  done results/scale_n8_w2_w_full_util_p05_load70
+  done results/scale_n8_w2_w_full_util_m05_load70
+  done results/scale_n8_w2_w_full_ras_p05_load70
+  done results/scale_n8_w2_w_full_ras_m05_load70
+  done results/scale_n8_w2_w_full_rps_p05_load70
+  done results/scale_n8_w2_w_full_rps_m05_load70
+  done results/scale_n8_w2_w_full_eas_p05_load70
+  done results/scale_n8_w2_w_full_eas_m05_load70
+  done results/scale_n8_w2_w_full_equal_load70
+  done results/scale_n8_w2_w_full_arsonly_load70
+  (exists) results/scale_n8_w2_w_score_orig_load70
+  done results/scale_n8_w2_w_score_ars_p05_load70
+  done results/scale_n8_w2_w_score_ars_m05_load70
+  done results/scale_n8_w2_w_score_albs_p05_load70
+  done results/scale_n8_w2_w_score_albs_m05_load70
+  done results/scale_n8_w2_w_score_util_p05_load70
+  done results/scale_n8_w2_w_score_util_m05_load70
+  done results/scale_n8_w2_w_score_ras_p05_load70
+  done results/scale_n8_w2_w_score_ras_m05_load70
+  done results/scale_n8_w2_w_score_rps_p05_load70
+  done results/scale_n8_w2_w_score_rps_m05_load70
+  done results/scale_n8_w2_w_score_eas_p05_load70
+  done results/scale_n8_w2_w_score_eas_m05_load70
+  done results/scale_n8_w2_w_score_equal_load70
+  done results/scale_n8_w2_w_score_arsonly_load70
+  (exists) results/scale_n8_w2_aees_first_load90
+  done results/scale_n8_w2_w_full_ars_p05_load90
+  done results/scale_n8_w2_w_full_ars_m05_load90
+  done results/scale_n8_w2_w_full_albs_p05_load90
+  done results/scale_n8_w2_w_full_albs_m05_load90
+  done results/scale_n8_w2_w_full_util_p05_load90
+  done results/scale_n8_w2_w_full_util_m05_load90
+  done results/scale_n8_w2_w_full_ras_p05_load90
+  done results/scale_n8_w2_w_full_ras_m05_load90
+  done results/scale_n8_w2_w_full_rps_p05_load90
+  done results/scale_n8_w2_w_full_rps_m05_load90
+  done results/scale_n8_w2_w_full_eas_p05_load90
+  done results/scale_n8_w2_w_full_eas_m05_load90
+  done results/scale_n8_w2_w_full_equal_load90
+  done results/scale_n8_w2_w_full_arsonly_load90
+  (exists) results/scale_n8_w2_w_score_orig_load90
+  done results/scale_n8_w2_w_score_ars_p05_load90
+  done results/scale_n8_w2_w_score_ars_m05_load90
+  done results/scale_n8_w2_w_score_albs_p05_load90
+  done results/scale_n8_w2_w_score_albs_m05_load90
+  done results/scale_n8_w2_w_score_util_p05_load90
+  done results/scale_n8_w2_w_score_util_m05_load90
+  done results/scale_n8_w2_w_score_ras_p05_load90
+  done results/scale_n8_w2_w_score_ras_m05_load90
+  done results/scale_n8_w2_w_score_rps_p05_load90
+  done results/scale_n8_w2_w_score_rps_m05_load90
+  done results/scale_n8_w2_w_score_eas_p05_load90
+  done results/scale_n8_w2_w_score_eas_m05_load90
+  done results/scale_n8_w2_w_score_equal_load90
+  done results/scale_n8_w2_w_score_arsonly_load90
+  (exists) results/scale_n8_w3_aees_first_load70
+  done results/scale_n8_w3_w_full_ars_p05_load70
+  done results/scale_n8_w3_w_full_ars_m05_load70
+  done results/scale_n8_w3_w_full_albs_p05_load70
+  done results/scale_n8_w3_w_full_albs_m05_load70
+  done results/scale_n8_w3_w_full_util_p05_load70
+  done results/scale_n8_w3_w_full_util_m05_load70
+  done results/scale_n8_w3_w_full_ras_p05_load70
+  done results/scale_n8_w3_w_full_ras_m05_load70
+  done results/scale_n8_w3_w_full_rps_p05_load70
+  done results/scale_n8_w3_w_full_rps_m05_load70
+  done results/scale_n8_w3_w_full_eas_p05_load70
+  done results/scale_n8_w3_w_full_eas_m05_load70
+  done results/scale_n8_w3_w_full_equal_load70
+  done results/scale_n8_w3_w_full_arsonly_load70
+  (exists) results/scale_n8_w3_w_score_orig_load70
+  done results/scale_n8_w3_w_score_ars_p05_load70
+  done results/scale_n8_w3_w_score_ars_m05_load70
+  done results/scale_n8_w3_w_score_albs_p05_load70
+  done results/scale_n8_w3_w_score_albs_m05_load70
+  done results/scale_n8_w3_w_score_util_p05_load70
+  done results/scale_n8_w3_w_score_util_m05_load70
+  done results/scale_n8_w3_w_score_ras_p05_load70
+  done results/scale_n8_w3_w_score_ras_m05_load70
+  done results/scale_n8_w3_w_score_rps_p05_load70
+  done results/scale_n8_w3_w_score_rps_m05_load70
+  done results/scale_n8_w3_w_score_eas_p05_load70
+  done results/scale_n8_w3_w_score_eas_m05_load70
+  done results/scale_n8_w3_w_score_equal_load70
+  done results/scale_n8_w3_w_score_arsonly_load70
+  (exists) results/scale_n8_w3_aees_first_load90
+  done results/scale_n8_w3_w_full_ars_p05_load90
+  done results/scale_n8_w3_w_full_ars_m05_load90
+  done results/scale_n8_w3_w_full_albs_p05_load90
+  done results/scale_n8_w3_w_full_albs_m05_load90
+  done results/scale_n8_w3_w_full_util_p05_load90
+  done results/scale_n8_w3_w_full_util_m05_load90
+  done results/scale_n8_w3_w_full_ras_p05_load90
+  done results/scale_n8_w3_w_full_ras_m05_load90
+  done results/scale_n8_w3_w_full_rps_p05_load90
+  done results/scale_n8_w3_w_full_rps_m05_load90
+  done results/scale_n8_w3_w_full_eas_p05_load90
+  done results/scale_n8_w3_w_full_eas_m05_load90
+  done results/scale_n8_w3_w_full_equal_load90
+  done results/scale_n8_w3_w_full_arsonly_load90
+  (exists) results/scale_n8_w3_w_score_orig_load90
+  done results/scale_n8_w3_w_score_ars_p05_load90
+  done results/scale_n8_w3_w_score_ars_m05_load90
+  done results/scale_n8_w3_w_score_albs_p05_load90
+  done results/scale_n8_w3_w_score_albs_m05_load90
+  done results/scale_n8_w3_w_score_util_p05_load90
+  done results/scale_n8_w3_w_score_util_m05_load90
+  done results/scale_n8_w3_w_score_ras_p05_load90
+  done results/scale_n8_w3_w_score_ras_m05_load90
+  done results/scale_n8_w3_w_score_rps_p05_load90
+  done results/scale_n8_w3_w_score_rps_m05_load90
+  done results/scale_n8_w3_w_score_eas_p05_load90
+  done results/scale_n8_w3_w_score_eas_m05_load90
+  done results/scale_n8_w3_w_score_equal_load90
+  done results/scale_n8_w3_w_score_arsonly_load90
+Sensitivity analysis of the AEES weights (8 nodes, power saving on)
+Cases: W2, 70%, W2, 90%, W3, 70%, W3, 90%. Each variant changes ONE weight by 0.05, then all six are
+rescaled to add up to 1. 'vs EASY' = change compared with EASY in the same case (mean over cases).
+'other node' = share of jobs placed on a different node than with the original weights.
+Original weights (ARS, ALBS, Util, RAS, RPS, EAS): 0.250,0.180,0.120,0.180,0.120,0.150
+
+================ Thesis AEES (energy-first packing): the score breaks ties ================
+  Weights                       wait  slowdown    energy late res. other node
+                             vs EASY   vs EASY   vs EASY       (%)   (% jobs)
+  original (thesis)            -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  ARS +0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  ARS -0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  ALBS +0.05                   -2.2%     -3.3%     -0.2%     85.9%       1.9%
+  ALBS -0.05                   -2.1%     -3.3%     -0.2%     86.4%      10.7%
+  Util +0.05                   -2.1%     -3.3%     -0.2%     86.4%      10.7%
+  Util -0.05                   +0.2%     +0.1%     -0.3%     87.3%      16.8%
+  RAS +0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  RAS -0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  RPS +0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  RPS -0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  EAS +0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  EAS -0.05                    -2.2%     -3.3%     -0.2%     85.9%       0.0%
+  equal (1/6 each)             -2.1%     -3.3%     -0.2%     86.4%      10.6%
+  ARS only (best fit)          +5.0%     +7.7%     +0.6%     88.4%      46.9%
+
+  Waiting time vs EASY over all 15 weight settings: from -2.2% to +5.0% (original weights: -2.2%)
+  Better than EASY in 13 of 15 settings.
+
+  Waiting time vs EASY per case:
+                             W2, 70%   W2, 90%   W3, 70%   W3, 90%
+  original (thesis)            +1.3%     -7.9%     -0.2%     -1.8%
+  ARS +0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  ARS -0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  ALBS +0.05                   +1.1%     -7.9%     -0.2%     -1.8%
+  ALBS -0.05                   +1.7%     -7.9%     -0.2%     -1.8%
+  Util +0.05                   +1.7%     -7.9%     -0.2%     -1.8%
+  Util -0.05                   +1.1%     +1.9%     -0.2%     -1.8%
+  RAS +0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  RAS -0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  RPS +0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  RPS -0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  EAS +0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  EAS -0.05                    +1.3%     -7.9%     -0.2%     -1.8%
+  equal (1/6 each)             +1.7%     -7.9%     -0.2%     -1.8%
+  ARS only (best fit)          +2.1%     +1.9%     +0.5%    +15.7%
+
+================ AEES without energy-first packing: the score decides every placement ================
+  Weights                       wait  slowdown    energy late res. other node
+                             vs EASY   vs EASY   vs EASY       (%)   (% jobs)
+  original (thesis)            +3.5%     +2.5%     +3.2%     87.7%       0.0%
+  ARS +0.05                    +2.9%     +4.0%     +2.3%     89.5%      62.5%
+  ARS -0.05                    -1.6%     -2.4%     +2.2%     88.0%      60.4%
+  ALBS +0.05                   -2.9%     -4.9%     +2.0%     87.5%      57.4%
+  ALBS -0.05                   -1.1%     -2.8%     +2.3%     88.0%      57.1%
+  Util +0.05                   +2.2%     +0.6%     +3.4%     86.9%      57.8%
+  Util -0.05                   -1.7%     -1.8%     +3.4%     88.6%      62.2%
+  RAS +0.05                    +0.4%     -1.8%     +2.6%     88.5%      59.3%
+  RAS -0.05                    -1.4%     -1.2%     +2.7%     88.3%      60.8%
+  RPS +0.05                    -2.3%     -2.6%     +1.7%     88.0%      62.1%
+  RPS -0.05                    +2.8%     +3.7%     +2.7%     87.6%      61.1%
+  EAS +0.05                    -2.2%     -1.3%     +2.8%     89.0%      58.0%
+  EAS -0.05                    +4.1%     +3.5%     +3.2%     87.1%      58.0%
+  equal (1/6 each)             -0.3%     -0.7%     +2.1%     87.7%      64.6%
+  ARS only (best fit)          +1.7%     +1.0%     +2.8%     88.6%      69.8%
+
+  Waiting time vs EASY over all 15 weight settings: from -2.9% to +4.1% (original weights: +3.5%)
+  Better than EASY in 8 of 15 settings.
+
+  Waiting time vs EASY per case:
+                             W2, 70%   W2, 90%   W3, 70%   W3, 90%
+  original (thesis)            -1.6%    +11.7%     +1.5%     +2.4%
+  ARS +0.05                    +6.2%     +2.0%     +1.7%     +1.6%
+  ARS -0.05                    +2.9%     -8.6%     +0.8%     -1.7%
+  ALBS +0.05                   -1.3%     -8.9%     +2.3%     -3.8%
+  ALBS -0.05                   +1.7%     -8.0%     +3.2%     -1.2%
+  Util +0.05                   +0.8%     +5.2%     +0.1%     +2.5%
+  Util -0.05                   +1.1%    -10.3%     +0.8%     +1.7%
+  RAS +0.05                    +5.3%     -8.3%     +2.1%     +2.6%
+  RAS -0.05                    -1.7%     -4.7%     +0.5%     +0.2%
+  RPS +0.05                    +2.6%     -7.0%     -6.6%     +2.0%
+  RPS -0.05                    +9.3%     -0.4%     +2.1%     +0.3%
+  EAS +0.05                    -3.3%     -7.7%     +0.9%     +1.5%
+  EAS -0.05                    +7.2%     +1.2%     +0.9%     +7.1%
+  equal (1/6 each)             +4.1%     -4.0%     -0.2%     -1.1%
+  ARS only (best fit)          +9.8%     -2.6%     +3.2%     -3.3%
+
+/home/dll1308/.local/lib/python3.10/site-packages/matplotlib/projections/__init__.py:63: UserWarning: Unable to import Axes3D. This may be due to multiple versions of Matplotlib being installed (e.g. as a system package and as a pip package). As a result, the 3D projection is not available.
+  warnings.warn("Unable to import Axes3D. This may be due to multiple versions of "
+saved weights_results.txt and weights.png (upload them)
